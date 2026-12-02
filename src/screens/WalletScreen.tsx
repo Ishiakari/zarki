@@ -28,6 +28,7 @@ import { formatNumberWithCommas } from '../domain/calculatorEngine';
 import { getLocalDateString, getLocalYearMonth, shiftLocalDate } from '../domain/dateUtils';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { CalculatorModal } from '../components/CalculatorModal';
+import { ScalePressable } from '../components/ScalePressable';
 import { theme, typography } from '../theme/colors';
 import { getInstitution, INSTITUTIONS_LIST, Institution } from '../domain/institutions';
 
@@ -338,8 +339,9 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.quickActionsScroll}
         >
-          <Pressable
-            style={({ pressed }) => [styles.actionPill, pressed && styles.actionPillPressed]}
+          <ScalePressable
+            pressScale={0.94}
+            style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('expense')}
           >
@@ -347,10 +349,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Ionicons name="arrow-down" size={18} color="#F87171" />
             </View>
             <Text style={styles.actionPillLabel} numberOfLines={1}>Expense</Text>
-          </Pressable>
+          </ScalePressable>
 
-          <Pressable
-            style={({ pressed }) => [styles.actionPill, pressed && styles.actionPillPressed]}
+          <ScalePressable
+            pressScale={0.94}
+            style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('income')}
           >
@@ -358,10 +361,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Ionicons name="arrow-up" size={18} color={theme.primary} />
             </View>
             <Text style={styles.actionPillLabel} numberOfLines={1}>Income</Text>
-          </Pressable>
+          </ScalePressable>
 
-          <Pressable
-            style={({ pressed }) => [styles.actionPill, pressed && styles.actionPillPressed]}
+          <ScalePressable
+            pressScale={0.94}
+            style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('transfer')}
           >
@@ -369,12 +373,13 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Ionicons name="swap-horizontal" size={18} color="#38BDF8" />
             </View>
             <Text style={styles.actionPillLabel} numberOfLines={1}>Transfer</Text>
-          </Pressable>
+          </ScalePressable>
 
-          <Pressable
+          <ScalePressable
+            pressScale={0.94}
             accessibilityRole="button"
             accessibilityLabel="Calculator"
-            style={({ pressed }) => [styles.actionPill, pressed && styles.actionPillPressed]}
+            style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => setIsStandaloneCalculatorOpen(true)}
           >
@@ -382,13 +387,14 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Ionicons name="calculator-outline" size={18} color="#74B87E" />
             </View>
             <Text style={styles.actionPillLabel} numberOfLines={1}>Calculator</Text>
-          </Pressable>
+          </ScalePressable>
 
           {onOpenChat && (
-            <Pressable
+            <ScalePressable
+              pressScale={0.94}
               accessibilityRole="button"
               accessibilityLabel="AI Chat"
-              style={({ pressed }) => [styles.actionPill, pressed && styles.actionPillPressed]}
+              style={styles.actionPill}
               android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
               onPress={onOpenChat}
             >
@@ -396,7 +402,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <Ionicons name="chatbubble-ellipses-outline" size={18} color="#C084FC" />
               </View>
               <Text style={styles.actionPillLabel} numberOfLines={1}>AI Chat</Text>
-            </Pressable>
+            </ScalePressable>
           )}
         </ScrollView>
       </View>
@@ -404,14 +410,15 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       {/* Section Header with Add Account Button */}
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionHeading}>Your Accounts</Text>
-        <Pressable
-          style={({ pressed }) => [styles.addAccountButton, pressed && { opacity: 0.7 }]}
+        <ScalePressable
+          pressScale={0.94}
+          style={styles.addAccountButton}
           hitSlop={8}
           onPress={() => setIsAddAccountOpen(true)}
         >
           <Ionicons name="add" size={16} color={theme.primary} />
           <Text style={styles.addAccountButtonText}>Add Account</Text>
-        </Pressable>
+        </ScalePressable>
       </View>
 
       {/* 1. E-Wallets (GCash, Maya, ShopeePay, GrabPay, Coins.ph, PayPal) */}
@@ -772,9 +779,10 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     const inst = getInstitution(account.institutionId || account.name);
 
     return (
-      <Pressable
+      <ScalePressable
         key={account.id}
-        style={({ pressed }) => [styles.accountCard, pressed && styles.accountCardPressed]}
+        pressScale={0.98}
+        style={styles.accountCard}
         android_ripple={{ color: 'rgba(255, 255, 255, 0.06)', borderless: false }}
         onPress={() => {
           setEditingAccount(account);
@@ -810,7 +818,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           </Text>
           <Text style={styles.accountCurrencyLabel}>{account.currency}</Text>
         </View>
-      </Pressable>
+      </ScalePressable>
     );
   }
 };

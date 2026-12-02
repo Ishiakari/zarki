@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Zarki mascot">
+  <defs>
+    <linearGradient id="pouch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#66A670"/>
+      <stop offset="100%" stop-color="#457A4D"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(256, 266) scale(2.55) translate(-150, -96)">
+    <!-- Soft ambient glow -->
+    <circle cx="150" cy="112" r="78" fill="#508A59" opacity="0.16"/>
+
+    <!-- Little feet -->
+    <ellipse cx="126" cy="158" rx="11" ry="6" fill="#457A4D"/>
+    <ellipse cx="174" cy="158" rx="11" ry="6" fill="#457A4D"/>
+
+    <!-- Cute Sprout -->
+    <path d="M 150 66 C 150 42, 150 38, 150 34" stroke="#6BA874" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M 150 42 C 134 38, 128 24, 140 20 C 150 18, 152 32, 150 42 Z" fill="#6BA874"/>
+    <path d="M 150 39 C 164 34, 172 22, 160 18 C 151 16, 149 29, 150 39 Z" fill="#84C28E"/>
+
+    <!-- Peeking Gold Coin -->
+    <circle cx="176" cy="70" r="21" fill="url(#coin)" stroke="#D97706" stroke-width="1.8"/>
+    <circle cx="176" cy="70" r="14" fill="none" stroke="#FEF3C7" stroke-width="1.8" opacity="0.75"/>
+
+    <!-- Cute Wallet / Pouch Body -->
+    <rect x="96" y="64" width="108" height="92" rx="34" fill="url(#pouch)"/>
+    <!-- Top flap / pocket stitch -->
+    <path d="M 108 92 Q 150 104 192 92" fill="none" stroke="#84C28E" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" opacity="0.65"/>
+
+    <!-- Kawaii Face -->
+    <circle cx="131" cy="118" r="6.5" fill="#0B0F0E"/>
+    <circle cx="169" cy="118" r="6.5" fill="#0B0F0E"/>
+    <circle cx="129" cy="115.5" r="2.2" fill="#FFFFFF"/>
+    <circle cx="167" cy="115.5" r="2.2" fill="#FFFFFF"/>
+    <ellipse cx="118" cy="127" rx="7" ry="4.2" fill="#FB7185" opacity="0.68"/>
+    <ellipse cx="182" cy="127" rx="7" ry="4.2" fill="#FB7185" opacity="0.68"/>
+    <path d="M 142 126 Q 146 132 150 126 Q 154 132 158 126" fill="none" stroke="#0B0F0E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

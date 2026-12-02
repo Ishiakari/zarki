@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
+import { ScalePressable } from '../components/ScalePressable';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
 import {
   formatRelativeDateLabel,
@@ -540,30 +541,32 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       >
         {/* Top Navigation Bar */}
         <View style={[styles.header, { paddingTop: topInset + 6 }]}>
-          <Pressable
+          <ScalePressable
+            pressScale={0.9}
             accessibilityRole="button"
             accessibilityLabel="Close"
             hitSlop={8}
             onPress={handleClose}
-            style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.7 }]}
+            style={styles.closeBtn}
           >
             <Ionicons name="close" size={20} color={theme.textSecondary} />
-          </Pressable>
+          </ScalePressable>
 
           <Text style={styles.headerTitle}>
             {isEditing ? 'Edit Transaction' : 'New Transaction'}
           </Text>
 
           {isEditing && onDeleteTransaction ? (
-            <Pressable
+            <ScalePressable
+              pressScale={0.9}
               accessibilityRole="button"
               accessibilityLabel="Delete transaction"
               hitSlop={8}
               onPress={handleConfirmDelete}
-              style={({ pressed }) => [styles.deleteHeaderBtn, pressed && { opacity: 0.7 }]}
+              style={styles.deleteHeaderBtn}
             >
               <Ionicons name="trash-outline" size={18} color="#FCA5A5" />
-            </Pressable>
+            </ScalePressable>
           ) : (
             <View style={styles.headerSpacer} />
           )}
@@ -575,14 +578,15 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             const isActive = type === t;
             const meta = TYPE_META[t];
             return (
-              <Pressable
+              <ScalePressable
                 key={t}
+                pressScale={0.95}
+                containerStyle={{ flex: 1 }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
-                style={({ pressed }) => [
+                style={[
                   styles.typeBtn,
                   isActive && { backgroundColor: meta.activeBg },
-                  pressed && !isActive && { opacity: 0.75 },
                 ]}
                 android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
                 onPress={() => setType(t)}
@@ -590,7 +594,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                 <Text style={[styles.typeBtnText, isActive && { color: meta.activeText }]}>
                   {meta.label}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             );
           })}
         </View>
@@ -839,29 +843,29 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           ) : (
             <View style={styles.collapsedDockActions}>
               {!isCreatingCategory && (
-                <Pressable
+                <ScalePressable
+                  pressScale={0.94}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.reopenKeypadBtn, pressed && { opacity: 0.75 }]}
+                  style={styles.reopenKeypadBtn}
                   onPress={handleFocusAmount}
                 >
                   <Ionicons name="keypad-outline" size={16} color={theme.textSecondary} />
                   <Text style={styles.reopenKeypadText}>Keypad</Text>
-                </Pressable>
+                </ScalePressable>
               )}
-              <Pressable
+              <ScalePressable
+                pressScale={0.97}
+                containerStyle={{ flex: 1 }}
                 accessibilityRole="button"
                 accessibilityLabel={isEditing ? 'Save Changes' : 'Save Transaction'}
-                style={({ pressed }) => [
-                  styles.saveBtn,
-                  pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
-                ]}
+                style={styles.saveBtn}
                 android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
                 onPress={() => handleSave()}
               >
                 <Text style={styles.saveBtnText}>
                   {isEditing ? 'Save Changes' : 'Save Transaction'}
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
           )}
         </View>

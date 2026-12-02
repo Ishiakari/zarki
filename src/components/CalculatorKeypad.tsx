@@ -1,6 +1,7 @@
 import React, { useReducer, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ScalePressable } from './ScalePressable';
 import { theme } from '../theme/colors';
 import {
   CALCULATOR_INITIAL_STATE,
@@ -171,8 +172,10 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
               const isEquals = btn.type === 'equals';
 
               return (
-                <Pressable
+                <ScalePressable
                   key={`btn-${rIdx}-${cIdx}`}
+                  pressScale={0.92}
+                  containerStyle={{ flex: 1 }}
                   accessibilityRole="button"
                   accessibilityLabel={
                     btn.label === 'backspace'
@@ -214,7 +217,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
                       {btn.label}
                     </Text>
                   )}
-                </Pressable>
+                </ScalePressable>
               );
             })}
           </View>
@@ -223,15 +226,16 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
 
       {/* Footer Action */}
       {showFooterAction && (
-        <Pressable
+        <ScalePressable
+          pressScale={0.97}
           accessibilityRole="button"
           accessibilityLabel={footerActionLabel}
-          style={({ pressed }) => [styles.footerButton, pressed && { opacity: 0.88 }]}
+          style={styles.footerButton}
           android_ripple={{ color: 'rgba(255,255,255,0.15)' }}
           onPress={handleApply}
         >
           <Text style={styles.footerButtonText}>{footerActionLabel}</Text>
-        </Pressable>
+        </ScalePressable>
       )}
     </View>
   );
@@ -323,8 +327,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   keyPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.97 }],
+    opacity: 0.78,
   },
   keyText: {
     fontSize: 19,

@@ -14,6 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FinanceState, TransactionType } from '../types';
+import { ScalePressable } from '../components/ScalePressable';
+import { ZarkiMascot } from '../components/ZarkiMascot';
 import { theme } from '../theme/colors';
 import { formatCurrency } from '../domain/calculator';
 import {
@@ -242,17 +244,18 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       >
         {/* Top Header */}
         <View style={[styles.header, { paddingTop: Math.max(insets.top, 16) }]}>
-          <Pressable
-            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.7 }]}
+          <ScalePressable
+            pressScale={0.9}
+            style={styles.headerBtn}
             onPress={onClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="chevron-down" size={24} color={theme.text} />
-          </Pressable>
+          </ScalePressable>
 
           <View style={styles.headerTitleWrap}>
             <View style={styles.assistantBadge}>
-              <Ionicons name="sparkles" size={14} color={theme.primary} />
+              <ZarkiMascot size={22} />
             </View>
             <View>
               <Text style={styles.headerTitle}>Offline Assistant</Text>
@@ -260,13 +263,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             </View>
           </View>
 
-          <Pressable
-            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.7 }]}
+          <ScalePressable
+            pressScale={0.9}
+            style={styles.headerBtn}
             onPress={handleClearHistory}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="trash-outline" size={18} color={theme.textMuted} />
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {/* Message Thread */}
@@ -288,7 +292,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               >
                 {!isUser && (
                   <View style={styles.asstAvatar}>
-                    <Ionicons name="sparkles" size={12} color="#FFFFFF" />
+                    <ZarkiMascot size={20} />
                   </View>
                 )}
 
@@ -409,13 +413,16 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                         </View>
                       ) : (
                         <View style={styles.draftActionButtons}>
-                          <Pressable
+                          <ScalePressable
+                            pressScale={0.95}
                             style={styles.draftCancelBtn}
                             onPress={() => handleCancelDrafts(msg.id)}
                           >
                             <Text style={styles.draftCancelBtnText}>Dismiss</Text>
-                          </Pressable>
-                          <Pressable
+                          </ScalePressable>
+                          <ScalePressable
+                            pressScale={0.96}
+                            containerStyle={{ flex: 2 }}
                             style={styles.draftConfirmBtn}
                             onPress={() =>
                               isBatch
@@ -427,7 +434,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                             <Text style={styles.draftConfirmBtnText}>
                               {isBatch ? `Confirm All (${draftsList.length})` : 'Confirm & Log'}
                             </Text>
-                          </Pressable>
+                          </ScalePressable>
                         </View>
                       )}
                     </View>
@@ -450,13 +457,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
             contentContainerStyle={styles.quickRepliesScroll}
           >
             {activeQuickReplies.map((chip, idx) => (
-              <Pressable
+              <ScalePressable
                 key={`chip_${idx}`}
-                style={({ pressed }) => [styles.quickReplyChip, pressed && { opacity: 0.7 }]}
+                pressScale={0.94}
+                style={styles.quickReplyChip}
                 onPress={() => handleSendMessage(chip)}
               >
                 <Text style={styles.quickReplyText}>{chip}</Text>
-              </Pressable>
+              </ScalePressable>
             ))}
           </ScrollView>
         </View>
@@ -474,11 +482,11 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
               onSubmitEditing={() => handleSendMessage()}
             />
 
-            <Pressable
-              style={({ pressed }) => [
+            <ScalePressable
+              pressScale={0.9}
+              style={[
                 styles.sendBtn,
                 Boolean(inputText.trim()) && styles.sendBtnActive,
-                pressed && { opacity: 0.8 },
               ]}
               disabled={!inputText.trim()}
               onPress={() => handleSendMessage()}
@@ -488,7 +496,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                 size={18}
                 color={inputText.trim() ? '#FFFFFF' : theme.textMuted}
               />
-            </Pressable>
+            </ScalePressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -564,10 +572,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   asstAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: theme.primary,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: theme.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,

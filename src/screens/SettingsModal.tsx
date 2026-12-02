@@ -12,6 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { FinanceState } from '../types';
 import { FullScreenSheet } from '../components/FullScreenSheet';
+import { ScalePressable } from '../components/ScalePressable';
+import { ZarkiMascot } from '../components/ZarkiMascot';
 import { theme } from '../theme/colors';
 
 const CURRENCY_OPTIONS = ['PHP', 'USD', 'SGD', 'EUR', 'JPY', 'GBP', 'AUD'];
@@ -136,15 +138,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               })}
             </View>
 
-            <Pressable
+            <ScalePressable
+              pressScale={0.97}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.88 }]}
+              style={styles.primaryBtn}
               onPress={handleSaveProfile}
             >
               <Text style={styles.primaryBtnText}>
                 {savedBanner ? 'Saved' : 'Save Settings'}
               </Text>
-            </Pressable>
+            </ScalePressable>
           </View>
         </View>
 
@@ -215,6 +218,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
+        </View>
+
+        <View style={styles.brandFooter}>
+          <ZarkiMascot size={44} />
+          <Text style={styles.brandTitle}>Zarki</Text>
+          <Text style={styles.brandSub}>Offline-first personal finance journal</Text>
         </View>
       </ScrollView>
     </FullScreenSheet>
@@ -359,5 +368,22 @@ const styles = StyleSheet.create({
     color: '#74B87E',
     fontSize: 13,
     fontWeight: '700',
+  },
+  brandFooter: {
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 4,
+  },
+  brandTitle: {
+    color: theme.text,
+    fontSize: 15,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  brandSub: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
   },
 });

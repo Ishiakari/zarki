@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, Text, Pressable, Platform, StatusBar as RNStatusBar } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Platform,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,10 +19,13 @@ import { PlanScreen } from './src/screens/PlanScreen';
 import { AddTransactionModal } from './src/screens/AddTransactionModal';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { SettingsModal } from './src/screens/SettingsModal';
+import { ScalePressable } from './src/components/ScalePressable';
+import { ZarkiMascot } from './src/components/ZarkiMascot';
 import { theme } from './src/theme/colors';
 import { Transaction } from './src/types';
 
 type Tab = 'wallet' | 'history' | 'plan';
+const TAB_ORDER: Tab[] = ['wallet', 'history', 'plan'];
 
 function AppContent() {
   const insets = useSafeAreaInsets();
@@ -61,6 +73,63 @@ function AppContent() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [modalInitialType, setModalInitialType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [modalInitialAmount, setModalInitialAmount] = useState<number | undefined>(undefined);
+  const [tabShellWidth, setTabShellWidth] = useState(0);
+  const reduceMotionRef = useRef(false);
+  const hasMountedTabRef = useRef(false);
+  const tabPillX = useRef(new Animated.Value(0)).current;
+  const tabTransition = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(enabled => {
+        reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+  }, []);
+
+  const tabSlotWidth = tabShellWidth > 16 ? (tabShellWidth - 16) / TAB_ORDER.length : 0;
+
+  useEffect(() => {
+    if (tabSlotWidth <= 0) return;
+    const targetX = TAB_ORDER.indexOf(activeTab) * tabSlotWidth;
+    if (reduceMotionRef.current) {
+      tabPillX.setValue(targetX);
+      return;
+    }
+    Animated.spring(tabPillX, {
+      toValue: targetX,
+      speed: 24,
+      bounciness: 5,
+      useNativeDriver: true,
+    }).start();
+  }, [activeTab, tabSlotWidth, tabPillX]);
+
+  useEffect(() => {
+    if (!hasMountedTabRef.current) {
+      hasMountedTabRef.current = true;
+      return;
+    }
+    if (reduceMotionRef.current) {
+      tabTransition.setValue(1);
+      return;
+    }
+    tabTransition.setValue(0);
+    Animated.timing(tabTransition, {
+      toValue: 1,
+      duration: 170,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeTab, tabTransition]);
+
+  const tabOpacity = tabTransition.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.84, 1],
+  });
+  const tabTranslateY = tabTransition.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, 0],
+  });
 
   // Calculate safe insets for Android status bar and gesture navigation bar
   const androidStatusBarHeight = RNStatusBar.currentHeight || 28;
@@ -69,8 +138,9 @@ function AppContent() {
 
   if (!isLoaded) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <Text style={{ color: theme.textSecondary }}>Loading Zarki...</Text>
+      <View style={[styles.container, styles.center, styles.loadingWrap]}>
+        <ZarkiMascot size={88} animated />
+        <Text style={styles.loadingText}>Loading Zarki...</Text>
       </View>
     );
   }
@@ -95,50 +165,62 @@ function AppContent() {
 
       {/* Top Header with Safe Top Padding to prevent status bar overlap */}
       <View style={[styles.header, { paddingTop: topInset + 6 }]}>
-        <Pressable
+        <ScalePressable
+          pressScale={0.96}
           accessibilityRole="button"
           accessibilityLabel="Open settings"
-          style={({ pressed }) => [styles.headerLeft, pressed && { opacity: 0.78 }]}
+          style={styles.headerLeft}
           onPress={() => setIsSettingsOpen(true)}
         >
           <View style={styles.avatarPill}>
-            <Text style={styles.avatarInitial}>
-              {state.preferredName ? state.preferredName[0].toUpperCase() : 'Z'}
-            </Text>
+            {state.preferredName ? (
+              <Text style={styles.avatarInitial}>
+                {state.preferredName[0].toUpperCase()}
+              </Text>
+            ) : (
+              <ZarkiMascot size={32} />
+            )}
           </View>
           <View>
             <Text style={styles.greetingTitle}>Hi, {state.preferredName || 'there'}</Text>
             <Text style={styles.greetingSub}>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })}</Text>
           </View>
-        </Pressable>
+        </ScalePressable>
 
         <View style={styles.headerRight}>
-          <Pressable
+          <ScalePressable
+            pressScale={0.9}
             accessibilityRole="button"
             accessibilityLabel="Open AI Chat"
-            style={({ pressed }) => [styles.headerIconButton, { marginRight: 8 }, pressed && { opacity: 0.7 }]}
+            style={[styles.headerIconButton, { marginRight: 8 }]}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
             hitSlop={6}
             onPress={() => setIsChatOpen(true)}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.text} />
-          </Pressable>
+          </ScalePressable>
 
-          <Pressable
+          <ScalePressable
+            pressScale={0.9}
             accessibilityRole="button"
             accessibilityLabel="New Transaction"
-            style={({ pressed }) => [styles.headerIconButton, pressed && { opacity: 0.7 }]}
+            style={styles.headerIconButton}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
             hitSlop={6}
             onPress={() => handleOpenAdd('expense')}
           >
             <Ionicons name="add" size={22} color="#74B87E" />
-          </Pressable>
+          </ScalePressable>
         </View>
       </View>
 
       {/* Main Content View */}
-      <View style={styles.contentBody}>
+      <Animated.View
+        style={[
+          styles.contentBody,
+          { opacity: tabOpacity, transform: [{ translateY: tabTranslateY }] },
+        ]}
+      >
         {activeTab === 'wallet' && (
           <WalletScreen
             accounts={state.accounts}
@@ -204,18 +286,35 @@ function AppContent() {
             onSaveNote={saveNote}
           />
         )}
-      </View>
+      </Animated.View>
 
       {/* Tarsi Floating Bottom Tab Bar Dock with Safe Bottom Padding */}
       <View style={[styles.tabBarFrame, { bottom: bottomInset }]}>
         <View style={styles.tabBarRow}>
           {/* Main Floating Island Shell */}
-          <View style={styles.tabBarShell}>
-            <Pressable
-              style={({ pressed }) => [
+          <View
+            style={styles.tabBarShell}
+            onLayout={e => {
+              const width = e.nativeEvent.layout.width;
+              if (width !== tabShellWidth) setTabShellWidth(width);
+            }}
+          >
+            {tabSlotWidth > 0 && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.tabActivePill,
+                  { width: tabSlotWidth, transform: [{ translateX: tabPillX }] },
+                ]}
+              />
+            )}
+
+            <ScalePressable
+              pressScale={0.94}
+              containerStyle={{ flex: 1 }}
+              style={[
                 styles.tabButton,
-                activeTab === 'wallet' && styles.tabButtonActive,
-                Platform.OS === 'ios' && pressed && { opacity: 0.7 },
+                tabSlotWidth === 0 && activeTab === 'wallet' && styles.tabButtonActive,
               ]}
               android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: true }}
               onPress={() => setActiveTab('wallet')}
@@ -226,13 +325,14 @@ function AppContent() {
                 color={activeTab === 'wallet' ? theme.primary : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'wallet' && styles.tabLabelActive]}>Wallet</Text>
-            </Pressable>
+            </ScalePressable>
 
-            <Pressable
-              style={({ pressed }) => [
+            <ScalePressable
+              pressScale={0.94}
+              containerStyle={{ flex: 1 }}
+              style={[
                 styles.tabButton,
-                activeTab === 'history' && styles.tabButtonActive,
-                Platform.OS === 'ios' && pressed && { opacity: 0.7 },
+                tabSlotWidth === 0 && activeTab === 'history' && styles.tabButtonActive,
               ]}
               android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: true }}
               onPress={() => setActiveTab('history')}
@@ -243,13 +343,14 @@ function AppContent() {
                 color={activeTab === 'history' ? theme.primary : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'history' && styles.tabLabelActive]}>History</Text>
-            </Pressable>
+            </ScalePressable>
 
-            <Pressable
-              style={({ pressed }) => [
+            <ScalePressable
+              pressScale={0.94}
+              containerStyle={{ flex: 1 }}
+              style={[
                 styles.tabButton,
-                activeTab === 'plan' && styles.tabButtonActive,
-                Platform.OS === 'ios' && pressed && { opacity: 0.7 },
+                tabSlotWidth === 0 && activeTab === 'plan' && styles.tabButtonActive,
               ]}
               android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: true }}
               onPress={() => setActiveTab('plan')}
@@ -260,20 +361,18 @@ function AppContent() {
                 color={activeTab === 'plan' ? theme.primary : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'plan' && styles.tabLabelActive]}>Plan</Text>
-            </Pressable>
+            </ScalePressable>
           </View>
 
           {/* Elevated Circular Plus Action Button */}
-          <Pressable
-            style={({ pressed }) => [
-              styles.floatingAddButton,
-              Platform.OS === 'ios' && pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-            ]}
+          <ScalePressable
+            pressScale={0.9}
+            style={styles.floatingAddButton}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.25)', borderless: true, radius: 29 }}
             onPress={() => handleOpenAdd('expense')}
           >
             <Ionicons name="add" size={30} color="#FFFFFF" />
-          </Pressable>
+          </ScalePressable>
         </View>
       </View>
 
@@ -335,6 +434,14 @@ const styles = StyleSheet.create({
   center: {
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  loadingWrap: {
+    gap: 12,
+  },
+  loadingText: {
+    color: theme.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
   },
   header: {
     flexDirection: 'row',
@@ -426,6 +533,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
+  },
+  tabActivePill: {
+    position: 'absolute',
+    left: 8,
+    top: 6,
+    bottom: 6,
+    borderRadius: 20,
+    backgroundColor: theme.primarySoft,
   },
   tabButtonActive: {
     backgroundColor: theme.primarySoft,

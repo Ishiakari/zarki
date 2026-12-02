@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScalePressable } from './ScalePressable';
 import { theme } from '../theme/colors';
 
 interface FullScreenSheetProps {
@@ -55,15 +56,16 @@ export const FullScreenSheet: React.FC<FullScreenSheetProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={[styles.header, { paddingTop: topInset + 6 }]}>
-          <Pressable
+          <ScalePressable
+            pressScale={0.9}
             accessibilityRole="button"
             accessibilityLabel="Close"
             hitSlop={8}
             onPress={onClose}
-            style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.7 }]}
+            style={styles.closeBtn}
           >
             <Ionicons name="close" size={20} color={theme.textSecondary} />
-          </Pressable>
+          </ScalePressable>
 
           <Text style={styles.headerTitle} numberOfLines={1}>
             {title}
