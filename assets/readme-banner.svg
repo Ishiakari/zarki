@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220" role="img" aria-label="Zarki — offline-first personal finance journal">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#151C1A"/>
+      <stop offset="100%" stop-color="#0B0F0E"/>
+    </linearGradient>
+    <linearGradient id="pouch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#66A670"/>
+      <stop offset="100%" stop-color="#457A4D"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Card -->
+  <rect x="4" y="4" width="792" height="212" rx="28" fill="url(#bg)" stroke="#24322E" stroke-width="2"/>
+
+  <!-- Soft ambient glow -->
+  <circle cx="150" cy="115" r="78" fill="#508A59" opacity="0.12"/>
+
+  <!-- Tiny sparkles -->
+  <path d="M 76 62 L 79 70 L 87 73 L 79 76 L 76 84 L 73 76 L 65 73 L 73 70 Z" fill="#FBBF24" opacity="0.75"/>
+  <circle cx="232" cy="64" r="3.5" fill="#6BA874" opacity="0.6"/>
+  <circle cx="720" cy="58" r="4" fill="#508A59" opacity="0.45"/>
+  <path d="M 740 148 L 742 153 L 747 155 L 742 157 L 740 162 L 738 157 L 733 155 L 738 153 Z" fill="#6BA874" opacity="0.55"/>
+
+  <!-- Cute Sprout -->
+  <path d="M 150 58 C 150 42, 150 38, 150 34" stroke="#6BA874" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M 150 42 C 134 38, 128 24, 140 20 C 150 18, 152 32, 150 42 Z" fill="#6BA874"/>
+  <path d="M 150 39 C 164 34, 172 22, 160 18 C 151 16, 149 29, 150 39 Z" fill="#84C28E"/>
+
+  <!-- Peeking Gold Coin -->
+  <circle cx="176" cy="72" r="21" fill="url(#coin)" stroke="#151C1A" stroke-width="3"/>
+  <circle cx="176" cy="72" r="14" fill="none" stroke="#FEF3C7" stroke-width="1.8" opacity="0.7"/>
+  <text x="176" y="77" text-anchor="middle" font-family="ui-rounded, system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#92400E">₱</text>
+
+  <!-- Cute Wallet / Pouch Body -->
+  <rect x="96" y="64" width="108" height="92" rx="34" fill="url(#pouch)"/>
+  <!-- Top flap / pocket stitch -->
+  <path d="M 108 92 Q 150 104 192 92" fill="none" stroke="#84C28E" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Kawaii Face -->
+  <!-- Eyes -->
+  <circle cx="131" cy="118" r="6.5" fill="#0B0F0E"/>
+  <circle cx="169" cy="118" r="6.5" fill="#0B0F0E"/>
+  <circle cx="129" cy="115.5" r="2.2" fill="#FFFFFF"/>
+  <circle cx="167" cy="115.5" r="2.2" fill="#FFFFFF"/>
+  <!-- Rosy Cheeks -->
+  <ellipse cx="118" cy="127" rx="7" ry="4" fill="#F87171" opacity="0.45"/>
+  <ellipse cx="182" cy="127" rx="7" ry="4" fill="#F87171" opacity="0.45"/>
+  <!-- Little Smile -->
+  <path d="M 142 126 Q 146 132 150 126 Q 154 132 158 126" fill="none" stroke="#0B0F0E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Little feet -->
+  <ellipse cx="126" cy="158" rx="11" ry="6" fill="#457A4D"/>
+  <ellipse cx="174" cy="158" rx="11" ry="6" fill="#457A4D"/>
+
+  <!-- Wordmark & Tagline -->
+  <text x="252" y="106" font-family="ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#F9FAFB">zarki</text>
+  <text x="254" y="138" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#9EADA8">a quiet little offline money journal</text>
+
+  <!-- Minimal pill tags -->
+  <rect x="254" y="156" width="96" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
+  <text x="302" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">100% offline</text>
+
+  <rect x="360" y="156" width="112" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
+  <text x="416" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">no cloud / no ads</text>
+
+  <rect x="482" y="156" width="106" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
+  <text x="535" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">expo + react native</text>
+</svg>
