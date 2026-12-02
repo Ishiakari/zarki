@@ -1,0 +1,363 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { FinanceState } from '../types';
+import { FullScreenSheet } from '../components/FullScreenSheet';
+import { theme } from '../theme/colors';
+
+const CURRENCY_OPTIONS = ['PHP', 'USD', 'SGD', 'EUR', 'JPY', 'GBP', 'AUD'];
+
+interface SettingsModalProps {
+  visible: boolean;
+  onClose: () => void;
+  state: FinanceState;
+  onUpdateProfile: (updates: { preferredName?: string; preferredCurrency?: string }) => void;
+  onToggleArchiveAccount: (accountId: string) => void;
+  onResetAllData: () => Promise<void>;
+}
+
+/** Profile, currency, backup export, archived accounts, and data reset screen. */
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  visible,
+  onClose,
+  state,
+  onUpdateProfile,
+  onToggleArchiveAccount,
+  onResetAllData,
+}) => {
+  const [nameInput, setNameInput] = useState(state.preferredName || '');
+  const [currencyInput, setCurrencyInput] = useState(state.preferredCurrency || 'PHP');
+  const [savedBanner, setSavedBanner] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setNameInput(state.preferredName || '');
+      setCurrencyInput(state.preferredCurrency || 'PHP');
+      setSavedBanner(false);
+    }
+  }, [visible, state.preferredName, state.preferredCurrency]);
+
+  const archivedAccounts = useMemo(
+    () => state.accounts.filter(a => Boolean(a.archivedAt)),
+    [state.accounts]
+  );
+
+  const handleSaveProfile = () => {
+    onUpdateProfile({
+      preferredName: nameInput.trim(),
+      preferredCurrency: currencyInput,
+    });
+    setSavedBanner(true);
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const payload = JSON.stringify(state, null, 2);
+      await Share.share({
+        title: 'Zarki Backup',
+        message: payload,
+      });
+    } catch {
+      Alert.alert('Export Failed', 'Could not open the share sheet on this device.');
+    }
+  };
+
+  const handleConfirmReset = () => {
+    Alert.alert(
+      'Reset All Data',
+      'Delete all accounts, transactions, budgets, goals, and notes? This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reset Everything',
+          style: 'destructive',
+          onPress: async () => {
+            await onResetAllData();
+            onClose();
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <FullScreenSheet visible={visible} title="Settings" onClose={onClose}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Profile & Currency */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Profile</Text>
+          <View style={styles.card}>
+            <Text style={styles.fieldLabel}>Display Name</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Your name"
+              placeholderTextColor="#7C8E88"
+              value={nameInput}
+              onChangeText={val => {
+                setNameInput(val);
+                setSavedBanner(false);
+              }}
+              returnKeyType="done"
+              accessibilityLabel="Display name"
+            />
+
+            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Currency</Text>
+            <View style={styles.chipGrid}>
+              {CURRENCY_OPTIONS.map(code => {
+                const active = currencyInput === code;
+                return (
+                  <Pressable
+                    key={code}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => {
+                      setCurrencyInput(code);
+                      setSavedBanner(false);
+                    }}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{code}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.88 }]}
+              onPress={handleSaveProfile}
+            >
+              <Text style={styles.primaryBtnText}>
+                {savedBanner ? 'Saved' : 'Save Settings'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Archived Accounts */}
+        {archivedAccounts.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Archived Accounts</Text>
+            <View style={styles.groupCard}>
+              {archivedAccounts.map((acc, idx) => (
+                <View
+                  key={acc.id}
+                  style={[
+                    styles.groupRow,
+                    idx < archivedAccounts.length - 1 && styles.rowDivider,
+                  ]}
+                >
+                  <View style={styles.archivedLeft}>
+                    <View style={[styles.dot, { backgroundColor: acc.color }]} />
+                    <Text style={styles.rowTitle} numberOfLines={1}>
+                      {acc.name}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={styles.unarchiveBtn}
+                    onPress={() => onToggleArchiveAccount(acc.id)}
+                  >
+                    <Text style={styles.unarchiveBtnText}>Restore</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Data & Backup */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Data & Backup</Text>
+          <View style={styles.groupCard}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionRow,
+                styles.rowDivider,
+                pressed && { backgroundColor: theme.surface2 },
+              ]}
+              onPress={handleExportBackup}
+            >
+              <View style={styles.actionLeft}>
+                <Ionicons name="share-outline" size={20} color="#74B87E" />
+                <Text style={styles.rowTitle}>Export JSON Backup</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionRow,
+                pressed && { backgroundColor: theme.surface2 },
+              ]}
+              onPress={handleConfirmReset}
+            >
+              <View style={styles.actionLeft}>
+                <Ionicons name="trash-outline" size={20} color="#FCA5A5" />
+                <Text style={styles.dangerTitle}>Reset All Data</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
+    </FullScreenSheet>
+  );
+};
+
+const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 32,
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionLabel: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  card: {
+    backgroundColor: theme.surface1,
+    borderRadius: 20,
+    padding: 16,
+  },
+  fieldLabel: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: theme.surface2,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    color: theme.text,
+    fontSize: 15,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: theme.surface2,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  chipActive: {
+    backgroundColor: theme.primarySoft,
+    borderColor: theme.primary,
+  },
+  chipText: {
+    color: theme.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  primaryBtn: {
+    marginTop: 18,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#43794B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  groupCard: {
+    backgroundColor: theme.surface1,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    minHeight: 56,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    minHeight: 56,
+  },
+  rowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.divider,
+  },
+  archivedLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    marginRight: 10,
+  },
+  actionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  rowTitle: {
+    color: theme.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  dangerTitle: {
+    color: '#FCA5A5',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  unarchiveBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: theme.surface2,
+    justifyContent: 'center',
+  },
+  unarchiveBtnText: {
+    color: '#74B87E',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+});

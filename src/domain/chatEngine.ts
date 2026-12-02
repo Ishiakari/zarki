@@ -1,6 +1,7 @@
 import { Account, Category, FinanceState, Transaction, TransactionType } from '../types';
 import { formatCurrency, calculateMonthlySpending, calculateBudgetProgress, isLiabilityAccount } from './calculator';
 import { compute503020Breakdown, DEFAULT_BUDGET_RULE_CONFIG } from './budgetRule';
+import { getLocalDateString, getLocalYearMonth } from './dateUtils';
 
 export interface ChatTransactionDraft {
   id: string;
@@ -447,12 +448,12 @@ export interface QueryPeriod {
 export function parseQueryPeriod(text: string): QueryPeriod {
   const lower = text.toLowerCase();
   const now = new Date();
-  const todayStr = now.toISOString().substring(0, 10);
+  const todayStr = getLocalDateString(now);
 
   if (/\byesterday\b|\bkahapon\b/.test(lower)) {
     const d = new Date(now);
     d.setDate(d.getDate() - 1);
-    const dateStr = d.toISOString().substring(0, 10);
+    const dateStr = getLocalDateString(d);
     return { start: dateStr, end: dateStr, label: 'yesterday' };
   }
 
@@ -461,10 +462,10 @@ export function parseQueryPeriod(text: string): QueryPeriod {
     const day = d.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
     d.setDate(d.getDate() + diffToMonday - 7);
-    const startStr = d.toISOString().substring(0, 10);
+    const startStr = getLocalDateString(d);
     const endObj = new Date(d);
     endObj.setDate(endObj.getDate() + 6);
-    const endStr = endObj.toISOString().substring(0, 10);
+    const endStr = getLocalDateString(endObj);
     return { start: startStr, end: endStr, label: 'last week' };
   }
 
@@ -474,8 +475,8 @@ export function parseQueryPeriod(text: string): QueryPeriod {
     const startDate = new Date(y, m - 1, 1);
     const endDate = new Date(y, m, 0);
     return {
-      start: startDate.toISOString().substring(0, 10),
-      end: endDate.toISOString().substring(0, 10),
+      start: getLocalDateString(startDate),
+      end: getLocalDateString(endDate),
       label: 'last month',
     };
   }
@@ -485,7 +486,7 @@ export function parseQueryPeriod(text: string): QueryPeriod {
     const day = d.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
     d.setDate(d.getDate() + diffToMonday);
-    const startStr = d.toISOString().substring(0, 10);
+    const startStr = getLocalDateString(d);
     return { start: startStr, end: todayStr, label: 'this week' };
   }
 
@@ -494,7 +495,7 @@ export function parseQueryPeriod(text: string): QueryPeriod {
   }
 
   // Default: this month
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().substring(0, 10);
+  const startOfMonth = getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1));
   return { start: startOfMonth, end: todayStr, label: 'this month' };
 }
 
@@ -678,7 +679,7 @@ export function buildExactBudgetReply(state: FinanceState, input: string): ChatE
     };
   }
 
-  const currentYearMonth = new Date().toISOString().substring(0, 7);
+  const currentYearMonth = getLocalYearMonth();
 
   // Check if specific category budget asked
   const matchedCat = state.categories.find(c => lower.includes(c.label.toLowerCase()));
@@ -743,7 +744,7 @@ export function buildExact503020Reply(state: FinanceState, input: string): ChatE
 
   if (!is503020) return null;
 
-  const currentYearMonth = new Date().toISOString().substring(0, 7);
+  const currentYearMonth = getLocalYearMonth();
   const config = state.budgetRuleConfig || DEFAULT_BUDGET_RULE_CONFIG;
   const b = compute503020Breakdown(state.transactions, state.categories, currentYearMonth, config);
 
@@ -823,7 +824,7 @@ export function buildBiggestExpenseReply(state: FinanceState, input: string): Ch
   const isBiggest = /\b(?:biggest|highest|pinakamalaki|largest)\b/i.test(lower) && /\b(?:expense|spent|gastos)\b/i.test(lower);
   if (!isBiggest) return null;
 
-  const currentYearMonth = new Date().toISOString().substring(0, 7);
+  const currentYearMonth = getLocalYearMonth();
   const monthExpenses = state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(currentYearMonth));
 
   if (monthExpenses.length === 0) {
@@ -870,7 +871,7 @@ export function parseSingleTransactionDraft(
     if (isYesterday) {
       dateObj.setDate(dateObj.getDate() - 1);
     }
-    txDate = dateObj.toISOString().substring(0, 10);
+    txDate = getLocalDateString(dateObj);
   }
 
   // Resolve source account
@@ -1048,7 +1049,7 @@ export function processOfflineChatMessage(
     if (isYesterday) {
       const d = new Date();
       d.setDate(d.getDate() - 1);
-      sharedDate = d.toISOString().substring(0, 10);
+      sharedDate = getLocalDateString(d);
     }
 
     for (const seg of segments) {

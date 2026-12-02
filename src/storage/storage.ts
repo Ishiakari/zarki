@@ -111,10 +111,6 @@ export async function loadFinanceState(): Promise<FinanceState> {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed: FinanceState = JSON.parse(raw);
-      if (parsed.preferredCurrency === 'USD') {
-        parsed.preferredCurrency = 'PHP';
-      }
-      parsed.accounts = (parsed.accounts || []).map(a => a.currency === 'USD' ? { ...a, currency: 'PHP' } : a);
       const merged: FinanceState = {
         ...INITIAL_STATE,
         ...parsed,

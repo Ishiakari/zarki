@@ -9,7 +9,9 @@ import { HistoryScreen } from './src/screens/HistoryScreen';
 import { PlanScreen } from './src/screens/PlanScreen';
 import { AddTransactionModal } from './src/screens/AddTransactionModal';
 import { ChatScreen } from './src/screens/ChatScreen';
+import { SettingsModal } from './src/screens/SettingsModal';
 import { theme } from './src/theme/colors';
+import { Transaction } from './src/types';
 
 type Tab = 'wallet' | 'history' | 'plan';
 
@@ -19,6 +21,8 @@ function AppContent() {
     state,
     isLoaded,
     addTransaction,
+    updateTransaction,
+    deleteTransaction,
     addTransactionsBatch,
     addAccount,
     updateAccountBalance,
@@ -47,10 +51,14 @@ function AppContent() {
     deleteCategory,
     updateCategoryClassification,
     updateBudgetRuleConfig,
+    updateProfile,
+    resetAllData,
   } = useFinanceStore();
   const [activeTab, setActiveTab] = useState<Tab>('wallet');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [modalInitialType, setModalInitialType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [modalInitialAmount, setModalInitialAmount] = useState<number | undefined>(undefined);
 
@@ -68,8 +76,16 @@ function AppContent() {
   }
 
   const handleOpenAdd = (type: 'expense' | 'income' | 'transfer' = 'expense', amount?: number) => {
+    setEditingTransaction(null);
     setModalInitialType(type);
     setModalInitialAmount(amount);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (tx: Transaction) => {
+    setEditingTransaction(tx);
+    setModalInitialType(tx.type);
+    setModalInitialAmount(tx.amount);
     setIsModalOpen(true);
   };
 
@@ -79,33 +95,44 @@ function AppContent() {
 
       {/* Top Header with Safe Top Padding to prevent status bar overlap */}
       <View style={[styles.header, { paddingTop: topInset + 6 }]}>
-        <View style={styles.headerLeft}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open settings"
+          style={({ pressed }) => [styles.headerLeft, pressed && { opacity: 0.78 }]}
+          onPress={() => setIsSettingsOpen(true)}
+        >
           <View style={styles.avatarPill}>
-            <Text style={styles.avatarInitial}>{state.preferredName ? state.preferredName[0] : 'Z'}</Text>
+            <Text style={styles.avatarInitial}>
+              {state.preferredName ? state.preferredName[0].toUpperCase() : 'Z'}
+            </Text>
           </View>
           <View>
             <Text style={styles.greetingTitle}>Hi, {state.preferredName || 'there'}</Text>
             <Text style={styles.greetingSub}>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })}</Text>
           </View>
-        </View>
+        </Pressable>
 
         <View style={styles.headerRight}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open AI Chat"
             style={({ pressed }) => [styles.headerIconButton, { marginRight: 8 }, pressed && { opacity: 0.7 }]}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={6}
             onPress={() => setIsChatOpen(true)}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.text} />
           </Pressable>
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New Transaction"
             style={({ pressed }) => [styles.headerIconButton, pressed && { opacity: 0.7 }]}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={6}
             onPress={() => handleOpenAdd('expense')}
           >
-            <Ionicons name="add" size={22} color={theme.primary} />
+            <Ionicons name="add" size={22} color="#74B87E" />
           </Pressable>
         </View>
       </View>
@@ -119,6 +146,7 @@ function AppContent() {
             transactions={state.transactions}
             currency={state.preferredCurrency}
             onOpenAddTransaction={handleOpenAdd}
+            onOpenChat={() => setIsChatOpen(true)}
             onUpdateAccountBalance={updateAccountBalance}
             onAddAccount={addAccount}
             onDeleteAccount={deleteAccount}
@@ -133,6 +161,8 @@ function AppContent() {
             categories={state.categories}
             currency={state.preferredCurrency}
             bottomInset={bottomInset}
+            onPressTransaction={handleOpenEdit}
+            onDeleteTransaction={deleteTransaction}
           />
         )}
         {activeTab === 'plan' && (
@@ -247,19 +277,23 @@ function AppContent() {
         </View>
       </View>
 
-      {/* Add Transaction Modal */}
+      {/* Add / Edit Transaction Modal */}
       <AddTransactionModal
         visible={isModalOpen}
         initialType={modalInitialType}
         initialAmount={modalInitialAmount}
+        editingTransaction={editingTransaction}
         currency={state.preferredCurrency}
         onClose={() => {
           setIsModalOpen(false);
+          setEditingTransaction(null);
           setModalInitialAmount(undefined);
         }}
         accounts={state.accounts}
         categories={state.categories}
         onAddTransaction={addTransaction}
+        onUpdateTransaction={updateTransaction}
+        onDeleteTransaction={deleteTransaction}
         onAddCategory={addCategory}
       />
 
@@ -270,6 +304,16 @@ function AppContent() {
         state={state}
         onAddTransaction={addTransaction}
         onAddTransactionsBatch={addTransactionsBatch}
+      />
+
+      {/* Profile & App Settings Modal */}
+      <SettingsModal
+        visible={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        state={state}
+        onUpdateProfile={updateProfile}
+        onToggleArchiveAccount={archiveAccount}
+        onResetAllData={resetAllData}
       />
     </View>
   );
@@ -306,17 +350,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   avatarPill: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: `${theme.primary}50`,
   },
   avatarInitial: {
-    color: theme.primary,
+    color: '#74B87E',
     fontSize: 17,
     fontWeight: '800',
   },
@@ -338,14 +380,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerIconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.card,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.surface1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
   },
   contentBody: {
     flex: 1,

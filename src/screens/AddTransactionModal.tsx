@@ -1,25 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  Pressable,
-  TextInput,
-  ScrollView,
-  Platform,
-  KeyboardAvoidingView,
-  TouchableWithoutFeedback,
+  Alert,
   Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Account, Category, TransactionType } from '../types';
-import { theme, typography } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
+import {
+  formatRelativeDateLabel,
+  getLocalDateString,
+  shiftLocalDate,
+} from '../domain/dateUtils';
+import { theme } from '../theme/colors';
+import { Account, Category, Transaction, TransactionType } from '../types';
 
 const CATEGORY_COLORS = [
-  '#508A59', '#F59E0B', '#3B82F6', '#EF4444', '#EC4899', '#8B5CF6', '#06B6D4', '#10B981', '#F43F5E', '#D97706'
+  '#508A59', '#F59E0B', '#3B82F6', '#EF4444', '#EC4899',
+  '#8B5CF6', '#06B6D4', '#10B981', '#F43F5E', '#D97706',
 ];
 
 const AVAILABLE_CATEGORY_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
@@ -27,13 +35,40 @@ const AVAILABLE_CATEGORY_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
   'wifi-outline', 'home-outline', 'bag-handle-outline', 'medkit-outline', 'sparkles-outline',
   'film-outline', 'school-outline', 'people-outline', 'shield-checkmark-outline', 'paw-outline',
   'cash-outline', 'laptop-outline', 'storefront-outline', 'trending-up-outline', 'wallet-outline',
-  'gift-outline', 'fitness-outline', 'airplane-outline', 'book-outline', 'game-controller-outline'
+  'gift-outline', 'fitness-outline', 'airplane-outline', 'book-outline', 'game-controller-outline',
 ];
 
-interface AddTransactionModalProps {
+const INITIAL_VISIBLE_CATEGORIES = 6;
+
+const TYPE_META: Record<
+  TransactionType,
+  { label: string; activeBg: string; activeText: string; accent: string }
+> = {
+  expense: {
+    label: 'Expense',
+    activeBg: '#3A181A',
+    activeText: '#FCA5A5',
+    accent: theme.danger,
+  },
+  income: {
+    label: 'Income',
+    activeBg: '#193124',
+    activeText: '#86EFAC',
+    accent: theme.primary,
+  },
+  transfer: {
+    label: 'Transfer',
+    activeBg: '#152A38',
+    activeText: '#7DD3FC',
+    accent: '#38BDF8',
+  },
+};
+
+export interface AddTransactionModalProps {
   visible: boolean;
   initialType?: TransactionType;
   initialAmount?: number;
+  editingTransaction?: Transaction | null;
   currency?: string;
   onClose: () => void;
   accounts: Account[];
@@ -47,28 +82,259 @@ interface AddTransactionModalProps {
     date: string;
     note?: string;
   }) => void;
+  onUpdateTransaction?: (
+    txId: string,
+    data: {
+      type: TransactionType;
+      amount: number;
+      accountId: string;
+      toAccountId?: string;
+      categoryId: string;
+      date: string;
+      note?: string;
+    }
+  ) => void;
+  onDeleteTransaction?: (txId: string) => void;
   onAddCategory?: (category: Omit<Category, 'id'>) => void;
 }
+
+interface AccountChipGroupProps {
+  label: string;
+  accounts: Account[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+}
+
+/** Wrapped selector chips for choosing a source or destination account. */
+const AccountChipGroup: React.FC<AccountChipGroupProps> = ({
+  label,
+  accounts,
+  selectedId,
+  onSelect,
+}) => (
+  <View style={styles.section}>
+    <Text style={styles.sectionLabel}>{label}</Text>
+    <View style={styles.chipGrid}>
+      {accounts.map(acc => {
+        const isSelected = selectedId === acc.id;
+        return (
+          <Pressable
+            key={acc.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            accessibilityLabel={`${acc.name}${isSelected ? ', selected' : ''}`}
+            style={({ pressed }) => [
+              styles.chip,
+              isSelected && styles.chipActive,
+              pressed && { opacity: 0.78 },
+            ]}
+            android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
+            onPress={() => onSelect(acc.id)}
+          >
+            <View style={[styles.accountDot, { backgroundColor: acc.color }]} />
+            <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+              {acc.name}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  </View>
+);
+
+interface CustomCategoryPanelProps {
+  kind: 'expense' | 'income';
+  name: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  classification: 'needs' | 'wants' | 'savings';
+  onChangeName: (value: string) => void;
+  onChangeIcon: (value: keyof typeof Ionicons.glyphMap) => void;
+  onChangeColor: (value: string) => void;
+  onChangeClassification: (value: 'needs' | 'wants' | 'savings') => void;
+  onCancel: () => void;
+  onSave: () => void;
+}
+
+/** Inline card for creating a custom category without leaving the transaction logger. */
+const CustomCategoryPanel: React.FC<CustomCategoryPanelProps> = ({
+  kind,
+  name,
+  icon,
+  color,
+  classification,
+  onChangeName,
+  onChangeIcon,
+  onChangeColor,
+  onChangeClassification,
+  onCancel,
+  onSave,
+}) => {
+  const [nameError, setNameError] = useState(false);
+
+  const handlePressSave = () => {
+    if (!name.trim()) {
+      setNameError(true);
+      return;
+    }
+    setNameError(false);
+    onSave();
+  };
+
+  return (
+  <View style={styles.newCatCard}>
+    <Text style={styles.newCatTitle}>
+      New {kind === 'income' ? 'Income' : 'Expense'} Category
+    </Text>
+
+    <TextInput
+      style={[styles.newCatInput, nameError && styles.newCatInputError]}
+      placeholder="Category name"
+      placeholderTextColor="#7C8E88"
+      value={name}
+      onChangeText={val => {
+        onChangeName(val);
+        if (val.trim()) setNameError(false);
+      }}
+      returnKeyType="done"
+      accessibilityLabel="Category name"
+    />
+    {nameError && (
+      <Text style={styles.newCatErrorText}>Enter a category name</Text>
+    )}
+
+    <Text style={styles.newCatSubLabel}>Icon</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconPickerScroll}>
+      {AVAILABLE_CATEGORY_ICONS.map(ic => {
+        const isIconSelected = icon === ic;
+        return (
+          <Pressable
+            key={ic}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isIconSelected }}
+            style={[
+              styles.iconChip,
+              isIconSelected && { backgroundColor: `${color}28`, borderColor: color },
+            ]}
+            onPress={() => onChangeIcon(ic)}
+          >
+            <Ionicons
+              name={ic}
+              size={18}
+              color={isIconSelected ? color : theme.textSecondary}
+            />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+
+    <Text style={[styles.newCatSubLabel, { marginTop: 12 }]}>Color</Text>
+    <View style={styles.colorPaletteRow}>
+      {CATEGORY_COLORS.map(c => (
+        <Pressable
+          key={c}
+          accessibilityRole="button"
+          accessibilityLabel={`Color ${c}`}
+          accessibilityState={{ selected: color === c }}
+          hitSlop={6}
+          style={[
+            styles.colorCircle,
+            { backgroundColor: c },
+            color === c && styles.colorCircleActive,
+          ]}
+          onPress={() => onChangeColor(c)}
+        />
+      ))}
+    </View>
+
+    {kind === 'expense' && (
+      <View style={{ marginTop: 12 }}>
+        <Text style={styles.newCatSubLabel}>Budget Group</Text>
+        <View style={styles.catClassSwitchRow}>
+          {(
+            [
+              { id: 'needs', label: 'Needs (50%)', activeStyle: styles.catClassBtnNeeds },
+              { id: 'wants', label: 'Wants (30%)', activeStyle: styles.catClassBtnWants },
+              { id: 'savings', label: 'Savings (20%)', activeStyle: styles.catClassBtnSavings },
+            ] as const
+          ).map(option => {
+            const active = classification === option.id;
+            return (
+              <Pressable
+                key={option.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.catClassSwitchBtn, active && option.activeStyle]}
+                onPress={() => onChangeClassification(option.id)}
+              >
+                <Text style={[styles.catClassSwitchText, active && styles.catClassSwitchTextActive]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    )}
+
+    <View style={styles.newCatActions}>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.newCatCancelBtn, pressed && { opacity: 0.7 }]}
+        onPress={onCancel}
+      >
+        <Text style={styles.newCatCancelText}>Cancel</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.newCatSaveBtn, pressed && { opacity: 0.85 }]}
+        onPress={handlePressSave}
+      >
+        <Text style={styles.newCatSaveText}>Save Category</Text>
+      </Pressable>
+    </View>
+  </View>
+  );
+};
 
 export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   visible,
   initialType = 'expense',
   initialAmount,
+  editingTransaction = null,
   currency = 'PHP',
   onClose,
   accounts,
   categories,
   onAddTransaction,
+  onUpdateTransaction,
+  onDeleteTransaction,
   onAddCategory,
 }) => {
+  const insets = useSafeAreaInsets();
+  const isEditing = Boolean(editingTransaction);
+
+  const activeAccounts = useMemo(() => {
+    const unarchived = accounts.filter(
+      a =>
+        !a.archivedAt ||
+        a.id === editingTransaction?.accountId ||
+        a.id === editingTransaction?.toAccountId
+    );
+    return unarchived.length > 0 ? unarchived : accounts;
+  }, [accounts, editingTransaction]);
+
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountStr, setAmountStr] = useState(initialAmount ? String(initialAmount) : '');
-  const [accountId, setAccountId] = useState(accounts[0]?.id || '');
-  const [toAccountId, setToAccountId] = useState(accounts[1]?.id || '');
+  const [accountId, setAccountId] = useState(activeAccounts[0]?.id || '');
+  const [toAccountId, setToAccountId] = useState(activeAccounts[1]?.id || activeAccounts[0]?.id || '');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [txDate, setTxDate] = useState(() => getLocalDateString());
   const [note, setNote] = useState('');
   const [expressionStr, setExpressionStr] = useState('');
   const [isKeypadVisible, setIsKeypadVisible] = useState(true);
+  const [amountError, setAmountError] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
   // Custom Category State
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
@@ -76,28 +342,112 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const [customCatColor, setCustomCatColor] = useState(CATEGORY_COLORS[0]);
   const [customCatClassification, setCustomCatClassification] = useState<'needs' | 'wants' | 'savings'>('wants');
   const [customCatIcon, setCustomCatIcon] = useState<keyof typeof Ionicons.glyphMap>('pricetag-outline');
+  const pendingCategoryLabelRef = useRef<string | null>(null);
 
+  const filteredCategories = useMemo(
+    () => categories.filter(c => c.kind === (type === 'income' ? 'income' : 'expense')),
+    [categories, type]
+  );
+
+  // Visible slice for wrapped categories so initial view stays airy; always keeps selected category visible.
+  const visibleCategories = useMemo(() => {
+    if (showAllCategories || filteredCategories.length <= INITIAL_VISIBLE_CATEGORIES) {
+      return filteredCategories;
+    }
+    const baseSlice = filteredCategories.slice(0, INITIAL_VISIBLE_CATEGORIES);
+    if (baseSlice.some(c => c.id === categoryId)) {
+      return baseSlice;
+    }
+    const selected = filteredCategories.find(c => c.id === categoryId);
+    return selected
+      ? [...filteredCategories.slice(0, INITIAL_VISIBLE_CATEGORIES - 1), selected]
+      : baseSlice;
+  }, [filteredCategories, showAllCategories, categoryId]);
+
+  const hiddenCategoryCount = Math.max(0, filteredCategories.length - visibleCategories.length);
+
+  // Reset form cleanly whenever the logger opens
   useEffect(() => {
     if (visible) {
-      setType(initialType);
-      setIsKeypadVisible(true);
-      if (initialAmount !== undefined) {
-        setAmountStr(String(initialAmount));
-      } else {
-        setAmountStr('');
-      }
       setExpressionStr('');
+      setAmountError(false);
+      setShowAllCategories(false);
+      setIsCreatingCategory(false);
+      setIsKeypadVisible(true);
+
+      const firstAcc = activeAccounts[0]?.id || '';
+      const secondAcc = activeAccounts[1]?.id || firstAcc;
+
+      if (editingTransaction) {
+        setType(editingTransaction.type);
+        setAmountStr(String(editingTransaction.amount));
+        setAccountId(editingTransaction.accountId || firstAcc);
+        setToAccountId(editingTransaction.toAccountId || secondAcc);
+        setCategoryId(editingTransaction.categoryId || categories[0]?.id || '');
+        setTxDate(editingTransaction.date || getLocalDateString());
+        setNote(editingTransaction.note || '');
+      } else {
+        setType(initialType);
+        setAmountStr(initialAmount !== undefined ? String(initialAmount) : '');
+        setTxDate(getLocalDateString());
+        setNote('');
+        setAccountId(prev => (activeAccounts.some(a => a.id === prev) ? prev : firstAcc));
+        setToAccountId(prev => {
+          if (activeAccounts.some(a => a.id === prev) && prev !== firstAcc) return prev;
+          return secondAcc;
+        });
+      }
       Keyboard.dismiss();
     }
-  }, [visible, initialType, initialAmount]);
+  }, [visible, initialType, initialAmount, editingTransaction, activeAccounts, categories]);
 
-  const filteredCategories = categories.filter(c => c.kind === (type === 'income' ? 'income' : 'expense'));
+  // Keep selected category valid when switching between expense and income
+  useEffect(() => {
+    if (type === 'transfer') return;
+    if (pendingCategoryLabelRef.current) {
+      const created = filteredCategories.find(c => c.label === pendingCategoryLabelRef.current);
+      if (created) {
+        setCategoryId(created.id);
+        pendingCategoryLabelRef.current = null;
+        return;
+      }
+    }
+    if (!filteredCategories.some(c => c.id === categoryId)) {
+      setCategoryId(filteredCategories[0]?.id || '');
+    }
+  }, [type, filteredCategories, categoryId]);
+
+  const handleClose = () => {
+    Keyboard.dismiss();
+    setAmountStr('');
+    setExpressionStr('');
+    setNote('');
+    setAmountError(false);
+    setIsCreatingCategory(false);
+    onClose();
+  };
+
+  const handleSelectSourceAccount = (id: string) => {
+    if (type === 'transfer' && id === toAccountId && activeAccounts.length > 1) {
+      setToAccountId(accountId);
+    }
+    setAccountId(id);
+  };
+
+  const handleSelectDestAccount = (id: string) => {
+    if (id === accountId && activeAccounts.length > 1) {
+      setAccountId(toAccountId);
+    }
+    setToAccountId(id);
+  };
 
   const handleCreateCustomCategory = () => {
-    if (!customCatName.trim()) return;
+    const trimmed = customCatName.trim();
+    if (!trimmed) return;
     const kind = type === 'income' ? 'income' : 'expense';
+    pendingCategoryLabelRef.current = trimmed;
     onAddCategory?.({
-      label: customCatName.trim(),
+      label: trimmed,
       icon: customCatIcon,
       color: customCatColor,
       kind,
@@ -106,477 +456,465 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
     setCustomCatName('');
     setCustomCatClassification('wants');
     setIsCreatingCategory(false);
+    Keyboard.dismiss();
+    setIsKeypadVisible(true);
   };
 
-  const handleSave = () => {
-    const num = parseFloat(amountStr);
-    if (isNaN(num) || num <= 0) return;
+  const handleSave = (overrideAmount?: number) => {
+    const num = typeof overrideAmount === 'number' ? overrideAmount : parseFloat(amountStr);
+    if (isNaN(num) || num <= 0) {
+      setAmountError(true);
+      return;
+    }
 
-    onAddTransaction({
+    const payload = {
       type,
       amount: num,
       accountId,
       toAccountId: type === 'transfer' ? toAccountId : undefined,
       categoryId: type === 'transfer' ? 'transfer' : categoryId,
-      date: new Date().toISOString().split('T')[0],
+      date: txDate || getLocalDateString(),
       note: note.trim() || undefined,
-    });
+    };
 
-    setAmountStr('');
-    setNote('');
-    onClose();
+    if (editingTransaction && onUpdateTransaction) {
+      onUpdateTransaction(editingTransaction.id, payload);
+    } else {
+      onAddTransaction(payload);
+    }
+
+    handleClose();
   };
 
+  const handleConfirmDelete = () => {
+    if (!editingTransaction || !onDeleteTransaction) return;
+    Alert.alert(
+      'Delete Transaction',
+      'Remove this transaction and adjust account balances?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            onDeleteTransaction(editingTransaction.id);
+            handleClose();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleFocusAmount = () => {
+    Keyboard.dismiss();
+    setIsCreatingCategory(false);
+    setIsKeypadVisible(true);
+  };
+
+  const androidStatusBarHeight = RNStatusBar.currentHeight || 28;
+  const topInset =
+    Platform.OS === 'android'
+      ? Math.max(insets.top, androidStatusBarHeight)
+      : Math.max(insets.top, 16);
+  const bottomInset =
+    Platform.OS === 'android'
+      ? Math.max(insets.bottom, 16)
+      : Math.max(insets.bottom, 20);
+
+  const currencySymbol = currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `;
+  const parsedAmount = parseFloat(amountStr || '0');
+  const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
+  const activeTypeMeta = TYPE_META[type];
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.overlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.keyboardAvoidContainer}
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      statusBarTranslucent
+      onRequestClose={handleClose}
+    >
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Top Navigation Bar */}
+        <View style={[styles.header, { paddingTop: topInset + 6 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            hitSlop={8}
+            onPress={handleClose}
+            style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.7 }]}
           >
-            <View style={styles.modalCard}>
-              <ScrollView
-                style={styles.modalScroll}
-                contentContainerStyle={styles.modalScrollContent}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                bounces={false}
+            <Ionicons name="close" size={20} color={theme.textSecondary} />
+          </Pressable>
+
+          <Text style={styles.headerTitle}>
+            {isEditing ? 'Edit Transaction' : 'New Transaction'}
+          </Text>
+
+          {isEditing && onDeleteTransaction ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete transaction"
+              hitSlop={8}
+              onPress={handleConfirmDelete}
+              style={({ pressed }) => [styles.deleteHeaderBtn, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="trash-outline" size={18} color="#FCA5A5" />
+            </Pressable>
+          ) : (
+            <View style={styles.headerSpacer} />
+          )}
+        </View>
+
+        {/* Segmented Transaction Type Switcher */}
+        <View style={styles.typeTrack}>
+          {(['expense', 'income', 'transfer'] as TransactionType[]).map(t => {
+            const isActive = type === t;
+            const meta = TYPE_META[t];
+            return (
+              <Pressable
+                key={t}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                style={({ pressed }) => [
+                  styles.typeBtn,
+                  isActive && { backgroundColor: meta.activeBg },
+                  pressed && !isActive && { opacity: 0.75 },
+                ]}
+                android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
+                onPress={() => setType(t)}
               >
-                {/* Header */}
-              <View style={styles.header}>
-                <Text style={styles.headerTitle}>New Transaction</Text>
-                <Pressable
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  onPress={onClose}
-                  style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
-                >
-                  <Ionicons name="close" size={24} color={theme.textSecondary} />
-                </Pressable>
-              </View>
+                <Text style={[styles.typeBtnText, isActive && { color: meta.activeText }]}>
+                  {meta.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-              {/* Type Selector (Tarsi Segmented Switcher) */}
-              <View style={styles.typeSelector}>
-                {(['expense', 'income', 'transfer'] as TransactionType[]).map(t => {
-                  const isActive = type === t;
-                  const activeColor = t === 'expense' ? theme.danger : t === 'income' ? theme.primary : '#38BDF8';
-                  return (
-                    <Pressable
-                      key={t}
-                      style={({ pressed }) => [
-                        styles.typeBtn,
-                        isActive && { backgroundColor: activeColor },
-                        pressed && !isActive && { opacity: 0.7 },
-                      ]}
-                      android_ripple={{ color: 'rgba(255, 255, 255, 0.1)' }}
-                      onPress={() => setType(t)}
-                    >
-                      <Text style={[styles.typeBtnText, isActive && styles.typeBtnTextActive]}>
-                        {t.toUpperCase()}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Interactive In-App Amount Field (Tarsi Style - No Phone Keyboard) */}
-              <View style={styles.inputContainer}>
-                <View style={styles.amountLabelRow}>
-                  <Text style={styles.inputLabel}>Amount</Text>
-                  <Pressable
-                    style={({ pressed }) => [styles.calculatorBadge, pressed && { opacity: 0.7 }]}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setIsKeypadVisible(!isKeypadVisible);
-                    }}
-                  >
-                    <Ionicons
-                      name={isKeypadVisible ? 'keypad' : 'keypad-outline'}
-                      size={14}
-                      color={theme.primary}
-                    />
-                    <Text style={styles.calculatorBadgeText}>
-                      {isKeypadVisible ? 'In-App Keypad' : 'Show Keypad'}
-                    </Text>
-                  </Pressable>
-                </View>
-
-                {/* Amount Display Card - Tapping activates In-App Keypad with zero Phone Keyboard */}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.amountCard,
-                    isKeypadVisible && styles.amountCardActive,
-                    pressed && { opacity: 0.9 },
-                  ]}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setIsKeypadVisible(true);
-                  }}
-                >
-                  <View style={styles.amountDisplayLeft}>
-                    {expressionStr ? (
-                      <Text style={styles.amountExpressionText} numberOfLines={1}>
-                        {expressionStr}
-                      </Text>
-                    ) : null}
-                    <View style={styles.amountNumberRow}>
-                      <Text style={styles.amountCurrencyPrefix}>
-                        {currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : currency}
-                      </Text>
-                      <Text style={styles.amountValueText} numberOfLines={1} adjustsFontSizeToFit>
-                        {formatNumberWithCommas(amountStr || '0')}
-                      </Text>
-                      {isKeypadVisible && <View style={styles.cursorBlink} />}
-                    </View>
-                  </View>
-
-                  <View style={[styles.amountRightIconBox, isKeypadVisible && styles.amountRightIconBoxActive]}>
-                    <Ionicons
-                      name="calculator"
-                      size={20}
-                      color={isKeypadVisible ? '#FFFFFF' : theme.textSecondary}
-                    />
-                  </View>
-                </Pressable>
-              </View>
-
-              {/* Account Selector */}
-              <Text style={styles.inputLabel}>
-                {type === 'transfer' ? 'From Account' : 'Account'}
+        {/* Borderless Hero Amount Stage */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Amount ${currencySymbol}${formatNumberWithCommas(amountStr || '0')}`}
+          style={styles.amountHero}
+          onPress={handleFocusAmount}
+        >
+          <View style={styles.amountMetaRow}>
+            {expressionStr ? (
+              <Text style={styles.amountExpressionText} numberOfLines={1}>
+                {expressionStr}
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollPills}>
-                {accounts.map(acc => {
-                  const isSelected = accountId === acc.id;
-                  return (
-                    <Pressable
-                      key={acc.id}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isSelected && styles.pillActive,
-                        pressed && { opacity: 0.75 },
-                      ]}
-                      android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
-                      onPress={() => setAccountId(acc.id)}
-                    >
-                      <View style={[styles.pillDot, { backgroundColor: acc.color }]} />
-                      <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
-                        {acc.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+            ) : !isKeypadVisible && !isCreatingCategory ? (
+              <Text style={styles.amountHintText}>Tap to open keypad</Text>
+            ) : null}
+          </View>
 
-              {/* Destination Account for Transfer */}
-              {type === 'transfer' && (
-                <>
-                  <Text style={styles.inputLabel}>To Account</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollPills}>
-                    {accounts.map(acc => {
-                      const isSelected = toAccountId === acc.id;
-                      return (
-                        <Pressable
-                          key={acc.id}
-                          style={({ pressed }) => [
-                            styles.pill,
-                            isSelected && styles.pillActive,
-                            pressed && { opacity: 0.75 },
-                          ]}
-                          android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
-                          onPress={() => setToAccountId(acc.id)}
-                        >
-                          <View style={[styles.pillDot, { backgroundColor: acc.color }]} />
-                          <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
-                            {acc.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </>
-              )}
-
-              {/* Category Selector */}
-              {type !== 'transfer' && (
-                <>
-                  <View style={styles.categoryHeaderRow}>
-                    <Text style={styles.inputLabel}>Category</Text>
-                    <Pressable
-                      style={styles.addCategoryBtn}
-                      hitSlop={8}
-                      onPress={() => setIsCreatingCategory(true)}
-                    >
-                      <Ionicons name="add-circle-outline" size={15} color={theme.primary} />
-                      <Text style={styles.addCategoryBtnText}>New Category</Text>
-                    </Pressable>
-                  </View>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scrollPills}>
-                    {filteredCategories.map(cat => {
-                      const isSelected = categoryId === cat.id;
-                      const iconName = (cat.icon || (type === 'income' ? 'trending-up-outline' : 'pricetag-outline')) as keyof typeof Ionicons.glyphMap;
-                      return (
-                        <Pressable
-                          key={cat.id}
-                          style={({ pressed }) => [
-                            styles.pill,
-                            isSelected && styles.pillActive,
-                            pressed && { opacity: 0.75 },
-                          ]}
-                          android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
-                          onPress={() => setCategoryId(cat.id)}
-                        >
-                          <Ionicons
-                            name={iconName}
-                            size={15}
-                            color={isSelected ? '#FFFFFF' : cat.color || theme.primary}
-                            style={{ marginRight: 6 }}
-                          />
-                          <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
-                            {cat.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </>
-              )}
-
-              {/* Custom Category Quick Creator (Tarsi Pro Style) */}
-              {isCreatingCategory && (
-                <View style={styles.newCatCard}>
-                  <Text style={styles.newCatTitle}>
-                    Create Custom {type === 'income' ? 'Income' : 'Expense'} Category
-                  </Text>
-                  <TextInput
-                    style={styles.newCatInput}
-                    placeholder="Category name (e.g. Gym, Pet Food)"
-                    placeholderTextColor={theme.textMuted}
-                    value={customCatName}
-                    onChangeText={setCustomCatName}
-                  />
-
-                  {/* Icon Selector Carousel */}
-                  <Text style={styles.newCatSubLabel}>Select Icon</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.iconPickerScroll}>
-                    {AVAILABLE_CATEGORY_ICONS.map(ic => {
-                      const isIconSelected = customCatIcon === ic;
-                      return (
-                        <Pressable
-                          key={ic}
-                          style={[
-                            styles.iconChip,
-                            isIconSelected && { backgroundColor: `${customCatColor}33`, borderColor: customCatColor },
-                          ]}
-                          onPress={() => setCustomCatIcon(ic)}
-                        >
-                          <Ionicons
-                            name={ic}
-                            size={18}
-                            color={isIconSelected ? customCatColor : theme.textSecondary}
-                          />
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-
-                  {/* Color Palette Selector */}
-                  <Text style={[styles.newCatSubLabel, { marginTop: 10 }]}>Select Color</Text>
-                  <View style={styles.colorPaletteRow}>
-                    {CATEGORY_COLORS.map(c => (
-                      <Pressable
-                        key={c}
-                        style={[
-                          styles.colorCircle,
-                          { backgroundColor: c },
-                          customCatColor === c && styles.colorCircleActive,
-                        ]}
-                        onPress={() => setCustomCatColor(c)}
-                      />
-                    ))}
-                  </View>
-
-                  {/* 50/30/20 Rule Classification (Expenses only) */}
-                  {type === 'expense' && (
-                    <View style={{ marginTop: 10 }}>
-                      <Text style={styles.newCatSubLabel}>50/30/20 Classification</Text>
-                      <View style={styles.catClassSwitchRow}>
-                        <Pressable
-                          style={[
-                            styles.catClassSwitchBtn,
-                            customCatClassification === 'needs' && styles.catClassSwitchBtnNeeds,
-                          ]}
-                          onPress={() => setCustomCatClassification('needs')}
-                        >
-                          <Text
-                            style={[
-                              styles.catClassSwitchText,
-                              customCatClassification === 'needs' && styles.catClassSwitchTextActive,
-                            ]}
-                          >
-                            Needs (50%)
-                          </Text>
-                        </Pressable>
-
-                        <Pressable
-                          style={[
-                            styles.catClassSwitchBtn,
-                            customCatClassification === 'wants' && styles.catClassSwitchBtnWants,
-                          ]}
-                          onPress={() => setCustomCatClassification('wants')}
-                        >
-                          <Text
-                            style={[
-                              styles.catClassSwitchText,
-                              customCatClassification === 'wants' && styles.catClassSwitchTextActive,
-                            ]}
-                          >
-                            Wants (30%)
-                          </Text>
-                        </Pressable>
-
-                        <Pressable
-                          style={[
-                            styles.catClassSwitchBtn,
-                            customCatClassification === 'savings' && styles.catClassSwitchBtnSavings,
-                          ]}
-                          onPress={() => setCustomCatClassification('savings')}
-                        >
-                          <Text
-                            style={[
-                              styles.catClassSwitchText,
-                              customCatClassification === 'savings' && styles.catClassSwitchTextActive,
-                            ]}
-                          >
-                            Savings (20%)
-                          </Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  )}
-
-                  <View style={styles.newCatActions}>
-                    <Pressable
-                      style={styles.newCatCancelBtn}
-                      onPress={() => {
-                        setIsCreatingCategory(false);
-                        setCustomCatName('');
-                      }}
-                    >
-                      <Text style={styles.newCatCancelText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable style={styles.newCatSaveBtn} onPress={handleCreateCustomCategory}>
-                      <Text style={styles.newCatSaveText}>Save Category</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-
-              {/* Note Input */}
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Note (Optional)</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="e.g. Lunch, Coffee, Gas"
-                  placeholderTextColor={theme.textMuted}
-                  value={note}
-                  onChangeText={setNote}
-                  onFocus={() => setIsKeypadVisible(false)}
-                />
-              </View>
-            </ScrollView>
-
-            {/* Pinned Floating In-App Keypad - Always Visible at the Bottom */}
-            {isKeypadVisible ? (
-              <View style={styles.dockedKeypadWrap}>
-                <CalculatorKeypad
-                  currency={currency}
-                  initialValue={amountStr || '0'}
-                  showPreview={false}
-                  compact={true}
-                  onValueChange={(_val, curStr, expr) => {
-                    setAmountStr(curStr);
-                    setExpressionStr(expr);
-                  }}
-                  onHidePress={() => setIsKeypadVisible(false)}
-                  showFooterAction={true}
-                  footerActionLabel="Save Transaction"
-                  onFooterActionPress={handleSave}
-                />
-              </View>
-            ) : (
-              <View style={styles.pinnedSaveWrap}>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.saveBtn,
-                    pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
-                  ]}
-                  android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
-                  onPress={handleSave}
-                >
-                  <Text style={styles.saveBtnText}>Save Transaction</Text>
-                </Pressable>
-              </View>
+          <View style={styles.amountNumberRow}>
+            <Text style={[styles.amountCurrency, { color: activeTypeMeta.accent }]}>
+              {currencySymbol}
+            </Text>
+            <Text
+              style={[styles.amountValue, !hasAmount && styles.amountValueEmpty]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatNumberWithCommas(amountStr || '0')}
+            </Text>
+            {isKeypadVisible && (
+              <View style={[styles.cursorBar, { backgroundColor: activeTypeMeta.accent }]} />
             )}
           </View>
-          </KeyboardAvoidingView>
+
+          {amountError && (
+            <View style={styles.errorRow}>
+              <Ionicons name="alert-circle-outline" size={14} color={theme.danger} />
+              <Text style={styles.errorText}>Enter an amount</Text>
+            </View>
+          )}
+        </Pressable>
+
+        {/* Scrollable Fields: Accounts, Categories, Note */}
+        <ScrollView
+          style={styles.scrollBody}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AccountChipGroup
+            label={type === 'transfer' ? 'From' : 'Account'}
+            accounts={activeAccounts}
+            selectedId={accountId}
+            onSelect={handleSelectSourceAccount}
+          />
+
+          {type === 'transfer' && (
+            <AccountChipGroup
+              label="To"
+              accounts={activeAccounts}
+              selectedId={toAccountId}
+              onSelect={handleSelectDestAccount}
+            />
+          )}
+
+          {type !== 'transfer' && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionLabel, styles.sectionLabelInline]}>Category</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="New category"
+                  style={({ pressed }) => [styles.newCatTrigger, pressed && { opacity: 0.7 }]}
+                  hitSlop={8}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setIsKeypadVisible(false);
+                    setIsCreatingCategory(prev => !prev);
+                  }}
+                >
+                  <Ionicons name="add" size={15} color="#74B87E" />
+                  <Text style={styles.newCatTriggerText}>New</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.chipGrid}>
+                {visibleCategories.map(cat => {
+                  const isSelected = categoryId === cat.id;
+                  const iconName = (
+                    cat.icon || (type === 'income' ? 'trending-up-outline' : 'pricetag-outline')
+                  ) as keyof typeof Ionicons.glyphMap;
+                  const activeBorder = cat.color || theme.primary;
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={`${cat.label}${isSelected ? ', selected' : ''}`}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        isSelected && {
+                          backgroundColor: `${activeBorder}22`,
+                          borderColor: activeBorder,
+                        },
+                        pressed && { opacity: 0.78 },
+                      ]}
+                      android_ripple={{ color: 'rgba(255, 255, 255, 0.08)' }}
+                      onPress={() => setCategoryId(cat.id)}
+                    >
+                      <Ionicons
+                        name={iconName}
+                        size={16}
+                        color={isSelected ? '#FFFFFF' : cat.color || theme.primary}
+                        style={styles.chipIcon}
+                      />
+                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                        {cat.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+
+                {filteredCategories.length > INITIAL_VISIBLE_CATEGORIES && (
+                  <Pressable
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.chip,
+                      styles.moreChip,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                    onPress={() => setShowAllCategories(prev => !prev)}
+                  >
+                    <Text style={styles.moreChipText}>
+                      {showAllCategories ? 'Less' : `More (${hiddenCategoryCount})`}
+                    </Text>
+                    <Ionicons
+                      name={showAllCategories ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color={theme.textSecondary}
+                      style={{ marginLeft: 4 }}
+                    />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          )}
+
+          {isCreatingCategory && (
+            <CustomCategoryPanel
+              kind={type === 'income' ? 'income' : 'expense'}
+              name={customCatName}
+              icon={customCatIcon}
+              color={customCatColor}
+              classification={customCatClassification}
+              onChangeName={setCustomCatName}
+              onChangeIcon={setCustomCatIcon}
+              onChangeColor={setCustomCatColor}
+              onChangeClassification={setCustomCatClassification}
+              onCancel={() => {
+                setIsCreatingCategory(false);
+                setCustomCatName('');
+                Keyboard.dismiss();
+                setIsKeypadVisible(true);
+              }}
+              onSave={handleCreateCustomCategory}
+            />
+          )}
+
+          {/* Lightweight Note Input */}
+          <View style={styles.noteRow}>
+            <Ionicons name="create-outline" size={18} color={theme.textSecondary} />
+            <TextInput
+              style={styles.noteInput}
+              placeholder="Add a note"
+              placeholderTextColor="#7C8E88"
+              value={note}
+              onChangeText={setNote}
+              returnKeyType="done"
+              accessibilityLabel="Note"
+              onFocus={() => setIsKeypadVisible(false)}
+              onSubmitEditing={() => {
+                Keyboard.dismiss();
+                setIsKeypadVisible(true);
+              }}
+            />
+          </View>
+
+          {/* Compact Local Date Selector */}
+          <View style={styles.dateRow}>
+            <View style={styles.dateLabelWrap}>
+              <Ionicons name="calendar-outline" size={17} color={theme.textSecondary} />
+              <Text style={styles.dateValueText}>{formatRelativeDateLabel(txDate)}</Text>
+            </View>
+            <View style={styles.dateStepperGroup}>
+              {txDate !== getLocalDateString() && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Set date to today"
+                  style={({ pressed }) => [styles.todayPillBtn, pressed && { opacity: 0.75 }]}
+                  onPress={() => setTxDate(getLocalDateString())}
+                >
+                  <Text style={styles.todayPillText}>Today</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous day"
+                style={({ pressed }) => [styles.dateStepBtn, pressed && { opacity: 0.7 }]}
+                onPress={() => setTxDate(prev => shiftLocalDate(prev, -1))}
+              >
+                <Ionicons name="chevron-back" size={18} color={theme.textSecondary} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next day"
+                style={({ pressed }) => [styles.dateStepBtn, pressed && { opacity: 0.7 }]}
+                onPress={() => setTxDate(prev => shiftLocalDate(prev, 1))}
+              >
+                <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+
+        {/* Sticky Bottom Keypad & Save Action Dock */}
+        <View style={[styles.bottomDock, { paddingBottom: bottomInset }]}>
+          {isKeypadVisible ? (
+            <CalculatorKeypad
+              currency={currency}
+              initialValue={amountStr || '0'}
+              showPreview={false}
+              compact
+              onValueChange={(val, curStr, expr) => {
+                setAmountStr(curStr);
+                setExpressionStr(expr);
+                if (val > 0) setAmountError(false);
+              }}
+              onHidePress={() => setIsKeypadVisible(false)}
+              showFooterAction
+              footerActionLabel={isEditing ? 'Save Changes' : 'Save Transaction'}
+              onFooterActionPress={resolvedVal => handleSave(resolvedVal)}
+            />
+          ) : (
+            <View style={styles.collapsedDockActions}>
+              {!isCreatingCategory && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.reopenKeypadBtn, pressed && { opacity: 0.75 }]}
+                  onPress={handleFocusAmount}
+                >
+                  <Ionicons name="keypad-outline" size={16} color={theme.textSecondary} />
+                  <Text style={styles.reopenKeypadText}>Keypad</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isEditing ? 'Save Changes' : 'Save Transaction'}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+                ]}
+                android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
+                onPress={() => handleSave()}
+              >
+                <Text style={styles.saveBtnText}>
+                  {isEditing ? 'Save Changes' : 'Save Transaction'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
-      </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  screen: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'flex-end',
-  },
-  keyboardAvoidContainer: {
-    width: '100%',
-    height: '92%',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: theme.card,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 18,
-    paddingHorizontal: 18,
-    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    height: '100%',
-    flexDirection: 'column',
-  },
-  modalScroll: {
-    flex: 1,
-  },
-  modalScrollContent: {
-    paddingBottom: 10,
+    backgroundColor: theme.background,
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 18,
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.surface1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     color: theme.text,
-    fontSize: typography.title2.fontSize,
-    lineHeight: typography.title2.lineHeight,
-    fontWeight: typography.title2.fontWeight,
-    letterSpacing: -0.3,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
-  closeBtn: {
-    padding: 6,
+  headerSpacer: {
+    width: 44,
+    height: 44,
   },
-  typeSelector: {
+  deleteHeaderBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#3A181A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  typeTrack: {
     flexDirection: 'row',
-    backgroundColor: '#0A0E0D',
+    backgroundColor: theme.surface1,
     borderRadius: 14,
     padding: 4,
-    marginBottom: 18,
+    marginHorizontal: 20,
+    marginTop: 4,
   },
   typeBtn: {
     flex: 1,
@@ -587,320 +925,387 @@ const styles = StyleSheet.create({
   },
   typeBtnText: {
     color: theme.textSecondary,
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  typeBtnTextActive: {
-    color: '#FFFFFF',
-  },
-  inputContainer: {
-    marginBottom: 16,
-  },
-  amountLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  calculatorBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: theme.primarySoft,
-  },
-  calculatorBadgeText: {
-    color: theme.primary,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
-  amountCalcIconBtn: {
-    padding: 6,
-    marginLeft: 6,
-    borderRadius: 10,
-    backgroundColor: theme.surface2,
+  amountHero: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 18,
+    paddingBottom: 14,
   },
-  inputLabel: {
-    color: theme.textSecondary,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-    fontWeight: typography.caption.fontWeight,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  amountCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#0A0E0D',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: theme.cardBorder,
-  },
-  amountCardActive: {
-    borderColor: theme.primary,
-    backgroundColor: '#0E1613',
-  },
-  amountDisplayLeft: {
-    flex: 1,
+  amountMetaRow: {
+    minHeight: 18,
     justifyContent: 'center',
+    marginBottom: 2,
   },
   amountExpressionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.textSecondary,
+    letterSpacing: 0.2,
+  },
+  amountHintText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: theme.primary,
-    marginBottom: 2,
-    letterSpacing: 0.3,
+    fontWeight: '500',
+    color: '#7C8E88',
   },
   amountNumberRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  amountCurrencyPrefix: {
-    color: theme.primary,
-    fontSize: 26,
-    fontWeight: '800',
+  amountCurrency: {
+    fontSize: 28,
+    fontWeight: '700',
     marginRight: 6,
   },
-  amountValueText: {
+  amountValue: {
     color: theme.text,
-    fontSize: 32,
+    fontSize: 44,
+    lineHeight: 50,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
   },
-  cursorBlink: {
+  amountValueEmpty: {
+    color: theme.textSecondary,
+  },
+  cursorBar: {
     width: 2.5,
-    height: 26,
-    backgroundColor: theme.primary,
-    marginLeft: 4,
+    height: 34,
     borderRadius: 1.5,
+    marginLeft: 5,
   },
-  amountRightIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: theme.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 10,
-  },
-  amountRightIconBoxActive: {
-    backgroundColor: theme.primary,
-  },
-  dockedKeypadWrap: {
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: theme.cardBorder,
-  },
-  pinnedSaveWrap: {
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: theme.cardBorder,
-  },
-  textInput: {
-    backgroundColor: '#0A0E0D',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    minHeight: 48,
-    color: theme.text,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-  },
-  scrollPills: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  pill: {
+  errorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0A0E0D',
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    paddingHorizontal: 14,
-    minHeight: 38,
-    borderRadius: 12,
-    marginRight: 8,
+    gap: 5,
+    marginTop: 6,
   },
-  pillActive: {
+  errorText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  scrollBody: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  section: {
+    marginBottom: 22,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  sectionLabel: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  sectionLabelInline: {
+    marginBottom: 0,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.surface1,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: 14,
+    minHeight: 44,
+    borderRadius: 12,
+  },
+  chipActive: {
     borderColor: theme.primary,
     backgroundColor: theme.primarySoft,
   },
-  pillDot: {
+  accountDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     marginRight: 8,
   },
-  pillText: {
+  chipIcon: {
+    marginRight: 7,
+  },
+  chipText: {
     color: theme.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
-  pillTextActive: {
+  chipTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  saveBtn: {
-    backgroundColor: theme.primary,
-    borderRadius: 16,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
+  moreChip: {
+    backgroundColor: 'transparent',
+    borderColor: theme.cardBorder,
   },
-  saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
+  moreChipText: {
+    color: theme.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  categoryHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  addCategoryBtn: {
+  newCatTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
+    minHeight: 32,
+    paddingHorizontal: 6,
   },
-  addCategoryBtnText: {
-    color: theme.primary,
-    fontSize: 12,
+  newCatTriggerText: {
+    color: '#74B87E',
+    fontSize: 13,
     fontWeight: '700',
   },
   newCatCard: {
-    backgroundColor: '#0F1614',
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    marginBottom: 16,
+    backgroundColor: theme.surface1,
+    padding: 16,
+    borderRadius: 18,
+    marginBottom: 20,
   },
   newCatTitle: {
     color: theme.text,
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  newCatInput: {
-    backgroundColor: '#0A0E0D',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: theme.text,
     fontSize: 14,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    marginBottom: 10,
-  },
-  colorPaletteRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    fontWeight: '700',
     marginBottom: 12,
   },
-  colorCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+  newCatInput: {
+    backgroundColor: theme.surface2,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    minHeight: 46,
+    color: theme.text,
+    fontSize: 15,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    marginBottom: 14,
   },
-  colorCircleActive: {
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    transform: [{ scale: 1.15 }],
+  newCatInputError: {
+    borderColor: theme.danger,
+  },
+  newCatErrorText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: -8,
+    marginBottom: 10,
   },
   newCatSubLabel: {
     color: theme.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 8,
   },
   iconPickerScroll: {
     flexDirection: 'row',
-    marginBottom: 6,
   },
   iconChip: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#0A0E0D',
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: theme.surface2,
     borderWidth: 1,
-    borderColor: theme.cardBorder,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
   },
-  newCatActions: {
+  colorPaletteRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: 12,
   },
-  newCatCancelBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+  colorCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
-  newCatCancelText: {
-    color: theme.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  newCatSaveBtn: {
-    backgroundColor: theme.primary,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  newCatSaveText: {
-    color: '#000000',
-    fontSize: 13,
-    fontWeight: '700',
+  colorCircleActive: {
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    transform: [{ scale: 1.1 }],
   },
   catClassSwitchRow: {
     flexDirection: 'row',
-    gap: 6,
-    marginBottom: 12,
+    gap: 8,
   },
   catClassSwitchBtn: {
     flex: 1,
-    paddingVertical: 7,
+    minHeight: 44,
     paddingHorizontal: 6,
-    borderRadius: 8,
-    backgroundColor: '#0A0E0D',
+    borderRadius: 10,
+    backgroundColor: theme.surface2,
     borderWidth: 1,
-    borderColor: theme.cardBorder,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  catClassSwitchBtnNeeds: {
+  catClassBtnNeeds: {
     backgroundColor: '#3B82F625',
     borderColor: '#3B82F6',
   },
-  catClassSwitchBtnWants: {
+  catClassBtnWants: {
     backgroundColor: '#F59E0B25',
     borderColor: '#F59E0B',
   },
-  catClassSwitchBtnSavings: {
+  catClassBtnSavings: {
     backgroundColor: '#10B98125',
     borderColor: '#10B981',
   },
   catClassSwitchText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: theme.textSecondary,
   },
   catClassSwitchTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  newCatActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+  },
+  newCatCancelBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  newCatCancelText: {
+    color: theme.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  newCatSaveBtn: {
+    backgroundColor: '#43794B',
+    borderRadius: 12,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  newCatSaveText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  noteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: theme.surface1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    marginBottom: 10,
+  },
+  noteInput: {
+    flex: 1,
+    color: theme.text,
+    fontSize: 15,
+    minHeight: 48,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.surface1,
+    borderRadius: 14,
+    paddingLeft: 14,
+    paddingRight: 6,
+    minHeight: 48,
+  },
+  dateLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dateValueText: {
+    color: theme.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dateStepperGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  todayPillBtn: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: theme.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 2,
+  },
+  todayPillText: {
+    color: '#74B87E',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dateStepBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomDock: {
+    backgroundColor: theme.surface1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.divider,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  collapsedDockActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  reopenKeypadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 50,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: theme.surface2,
+  },
+  reopenKeypadText: {
+    color: theme.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  saveBtn: {
+    flex: 1,
+    backgroundColor: '#43794B',
+    borderRadius: 14,
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
   },
 });

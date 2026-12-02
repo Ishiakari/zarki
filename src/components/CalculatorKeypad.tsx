@@ -19,7 +19,7 @@ export interface CalculatorKeypadProps {
   showPreview?: boolean;
   showFooterAction?: boolean;
   footerActionLabel?: string;
-  onFooterActionPress?: () => void;
+  onFooterActionPress?: (value: number, currentStr: string) => void;
   onHidePress?: () => void;
 }
 
@@ -88,7 +88,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
     }
     const num = parseCalculatorValue(finalCurrent);
     if (onFooterActionPress) {
-      onFooterActionPress();
+      onFooterActionPress(num, finalCurrent);
       return;
     }
     onApply?.(num, finalCurrent);
@@ -136,7 +136,9 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
       {onHidePress && (
         <Pressable
           style={styles.hideHandle}
-          hitSlop={{ top: 10, bottom: 10, left: 20, right: 20 }}
+          hitSlop={{ top: 12, bottom: 10, left: 32, right: 32 }}
+          accessibilityRole="button"
+          accessibilityLabel="Hide keypad"
           onPress={onHidePress}
         >
           <View style={styles.hideBar} />
@@ -171,6 +173,14 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
               return (
                 <Pressable
                   key={`btn-${rIdx}-${cIdx}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    btn.label === 'backspace'
+                      ? 'Backspace'
+                      : btn.label === 'AC'
+                        ? 'Clear all'
+                        : btn.label
+                  }
                   style={({ pressed }) => [
                     styles.key,
                     compact && styles.keyCompact,
@@ -214,7 +224,9 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
       {/* Footer Action */}
       {showFooterAction && (
         <Pressable
-          style={({ pressed }) => [styles.footerButton, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel={footerActionLabel}
+          style={({ pressed }) => [styles.footerButton, pressed && { opacity: 0.88 }]}
           android_ripple={{ color: 'rgba(255,255,255,0.15)' }}
           onPress={handleApply}
         >
@@ -289,14 +301,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   gridCompact: {
-    gap: 6,
+    gap: 7,
   },
   row: {
     flexDirection: 'row',
     gap: 8,
   },
   rowCompact: {
-    gap: 6,
+    gap: 7,
   },
   key: {
     flex: 1,
@@ -305,11 +317,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface2,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.04)',
   },
   keyCompact: {
-    height: 40,
+    height: 44,
     borderRadius: 12,
   },
   keyPressed: {
@@ -331,7 +341,7 @@ const styles = StyleSheet.create({
   keyOpText: {
     fontSize: 22,
     fontWeight: '700',
-    color: theme.primary,
+    color: '#74B87E',
   },
   keyClear: {
     backgroundColor: theme.dangerSoft,
@@ -343,7 +353,7 @@ const styles = StyleSheet.create({
     color: theme.danger,
   },
   keyEquals: {
-    backgroundColor: theme.primary,
+    backgroundColor: '#43794B',
     borderColor: 'transparent',
   },
   keyEqualsText: {
@@ -352,17 +362,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   footerButton: {
-    marginTop: 8,
-    height: 46,
+    marginTop: 10,
+    height: 50,
     borderRadius: 14,
-    backgroundColor: theme.primary,
+    backgroundColor: '#43794B',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: theme.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
   },
   footerButtonText: {
     fontSize: 16,

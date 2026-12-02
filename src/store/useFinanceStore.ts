@@ -13,8 +13,34 @@ import {
   FinanceNote,
   Category,
 } from '../types';
-import { loadFinanceState, saveFinanceState, INITIAL_STATE } from '../storage/storage';
+import { loadFinanceState, saveFinanceState, clearAllFinanceData, INITIAL_STATE } from '../storage/storage';
 import { isLiabilityAccount } from '../domain/calculator';
+import { getLocalDateString } from '../domain/dateUtils';
+
+type AccountDeltaTx = Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>;
+
+/** Applies (+1) or reverses (-1) a transaction's balance effect across source and destination accounts. */
+function applyTransactionToAccounts(
+  accounts: Account[],
+  tx: AccountDeltaTx,
+  direction: 1 | -1
+): Account[] {
+  return accounts.map(acc => {
+    if (acc.id === tx.accountId) {
+      const sign = isLiabilityAccount(acc.type)
+        ? (tx.type === 'income' ? -1 : 1)
+        : (tx.type === 'income' ? 1 : -1);
+      return { ...acc, balance: acc.balance + tx.amount * sign * direction };
+    }
+
+    if (tx.type === 'transfer' && acc.id === tx.toAccountId) {
+      const sign = isLiabilityAccount(acc.type) ? -1 : 1;
+      return { ...acc, balance: acc.balance + tx.amount * sign * direction };
+    }
+
+    return acc;
+  });
+}
 
 export function useFinanceStore() {
   const [state, setState] = useState<FinanceState>(INITIAL_STATE);
@@ -43,37 +69,42 @@ export function useFinanceStore() {
       createdAt: new Date().toISOString(),
     };
 
+    updateStateAndPersist(prev => ({
+      ...prev,
+      accounts: applyTransactionToAccounts(prev.accounts, newTx, 1),
+      transactions: [newTx, ...prev.transactions],
+    }));
+  }, [updateStateAndPersist]);
+
+  const updateTransaction = useCallback((txId: string, txData: Omit<Transaction, 'id' | 'createdAt'>) => {
     updateStateAndPersist(prev => {
-      const updatedTransactions = [newTx, ...prev.transactions];
+      const existing = prev.transactions.find(t => t.id === txId);
+      if (!existing) return prev;
 
-      const updatedAccounts = prev.accounts.map(acc => {
-        if (acc.id === newTx.accountId) {
-          if (newTx.type === 'expense') {
-            const delta = isLiabilityAccount(acc.type) ? newTx.amount : -newTx.amount;
-            return { ...acc, balance: acc.balance + delta };
-          }
-          if (newTx.type === 'income') {
-            const delta = isLiabilityAccount(acc.type) ? -newTx.amount : newTx.amount;
-            return { ...acc, balance: acc.balance + delta };
-          }
-          if (newTx.type === 'transfer') {
-            const delta = isLiabilityAccount(acc.type) ? newTx.amount : -newTx.amount;
-            return { ...acc, balance: acc.balance + delta };
-          }
-        }
-
-        if (newTx.type === 'transfer' && acc.id === newTx.toAccountId) {
-          const delta = isLiabilityAccount(acc.type) ? -newTx.amount : newTx.amount;
-          return { ...acc, balance: acc.balance + delta };
-        }
-
-        return acc;
-      });
+      const updatedTx: Transaction = {
+        ...existing,
+        ...txData,
+      };
+      const reversedAccounts = applyTransactionToAccounts(prev.accounts, existing, -1);
+      const nextAccounts = applyTransactionToAccounts(reversedAccounts, updatedTx, 1);
 
       return {
         ...prev,
-        accounts: updatedAccounts,
-        transactions: updatedTransactions,
+        accounts: nextAccounts,
+        transactions: prev.transactions.map(t => (t.id === txId ? updatedTx : t)),
+      };
+    });
+  }, [updateStateAndPersist]);
+
+  const deleteTransaction = useCallback((txId: string) => {
+    updateStateAndPersist(prev => {
+      const existing = prev.transactions.find(t => t.id === txId);
+      if (!existing) return prev;
+
+      return {
+        ...prev,
+        accounts: applyTransactionToAccounts(prev.accounts, existing, -1),
+        transactions: prev.transactions.filter(t => t.id !== txId),
       };
     });
   }, [updateStateAndPersist]);
@@ -88,39 +119,15 @@ export function useFinanceStore() {
     }));
 
     updateStateAndPersist(prev => {
-      const updatedTransactions = [...newTxs, ...prev.transactions];
-      let updatedAccounts = [...prev.accounts];
-
-      for (const newTx of newTxs) {
-        updatedAccounts = updatedAccounts.map(acc => {
-          if (acc.id === newTx.accountId) {
-            if (newTx.type === 'expense') {
-              const delta = isLiabilityAccount(acc.type) ? newTx.amount : -newTx.amount;
-              return { ...acc, balance: acc.balance + delta };
-            }
-            if (newTx.type === 'income') {
-              const delta = isLiabilityAccount(acc.type) ? -newTx.amount : newTx.amount;
-              return { ...acc, balance: acc.balance + delta };
-            }
-            if (newTx.type === 'transfer') {
-              const delta = isLiabilityAccount(acc.type) ? newTx.amount : -newTx.amount;
-              return { ...acc, balance: acc.balance + delta };
-            }
-          }
-
-          if (newTx.type === 'transfer' && acc.id === newTx.toAccountId) {
-            const delta = isLiabilityAccount(acc.type) ? -newTx.amount : newTx.amount;
-            return { ...acc, balance: acc.balance + delta };
-          }
-
-          return acc;
-        });
-      }
+      const updatedAccounts = newTxs.reduce(
+        (accList, tx) => applyTransactionToAccounts(accList, tx, 1),
+        prev.accounts
+      );
 
       return {
         ...prev,
         accounts: updatedAccounts,
-        transactions: updatedTransactions,
+        transactions: [...newTxs, ...prev.transactions],
       };
     });
   }, [updateStateAndPersist]);
@@ -241,7 +248,7 @@ export function useFinanceStore() {
           type: amount >= 0 ? 'expense' : 'income',
           accountId: fromAccountId,
           categoryId: 'goal-transfer',
-          date: new Date().toISOString().substring(0, 10),
+          date: getLocalDateString(),
           createdAt: new Date().toISOString(),
           note: txTitle,
         };
@@ -437,10 +444,35 @@ export function useFinanceStore() {
     }));
   }, [updateStateAndPersist]);
 
+  const updateProfile = useCallback((updates: { preferredName?: string; preferredCurrency?: string }) => {
+    updateStateAndPersist(prev => {
+      const nextCurrency = updates.preferredCurrency ?? prev.preferredCurrency;
+      const nextAccounts =
+        updates.preferredCurrency && updates.preferredCurrency !== prev.preferredCurrency
+          ? prev.accounts.map(a =>
+              a.currency === prev.preferredCurrency ? { ...a, currency: nextCurrency } : a
+            )
+          : prev.accounts;
+      return {
+        ...prev,
+        preferredName: updates.preferredName !== undefined ? updates.preferredName : prev.preferredName,
+        preferredCurrency: nextCurrency,
+        accounts: nextAccounts,
+      };
+    });
+  }, [updateStateAndPersist]);
+
+  const resetAllData = useCallback(async () => {
+    await clearAllFinanceData();
+    setState(INITIAL_STATE);
+  }, []);
+
   return {
     state,
     isLoaded,
     addTransaction,
+    updateTransaction,
+    deleteTransaction,
     addTransactionsBatch,
     addAccount,
     updateAccountBalance,
@@ -469,5 +501,7 @@ export function useFinanceStore() {
     deleteCategory,
     updateCategoryClassification,
     updateBudgetRuleConfig,
+    updateProfile,
+    resetAllData,
   };
 }
