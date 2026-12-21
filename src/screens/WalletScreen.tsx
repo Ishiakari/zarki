@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -16,6 +16,7 @@ import {
   UIManager,
   View,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { Account, DebtReceivable, Transaction } from '../types';
 import {
@@ -23,12 +24,15 @@ import {
   calculateTotalAssets,
   calculateTotalLiabilities,
   formatCurrency,
+  formatMaskedCurrency,
+  getCurrencySymbol,
 } from '../domain/calculator';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
 import { getLocalDateString, getLocalYearMonth, shiftLocalDate } from '../domain/dateUtils';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { CalculatorModal } from '../components/CalculatorModal';
 import { ScalePressable } from '../components/ScalePressable';
+import { WalletAccountCard, WalletViewMode } from '../components/WalletAccountCard';
 import { theme, typography } from '../theme/colors';
 import { getInstitution, INSTITUTIONS_LIST, Institution } from '../domain/institutions';
 
@@ -42,6 +46,8 @@ if (Platform.OS === 'android' && !isFabricEnabled && UIManager.setLayoutAnimatio
   }
 }
 
+type CategoryFilter = 'all' | 'cash' | 'ewallets' | 'digital_banks' | 'banks' | 'credit' | 'investments';
+
 interface WalletScreenProps {
   accounts: Account[];
   debts: DebtReceivable[];
@@ -50,6 +56,7 @@ interface WalletScreenProps {
   onOpenAddTransaction: (type?: 'expense' | 'income' | 'transfer', amount?: number) => void;
   onOpenChat?: () => void;
   onUpdateAccountBalance?: (accountId: string, newBalance: number) => void;
+  onUpdateAccount?: (accountId: string, data: Partial<Account>) => void;
   onAddAccount?: (account: Omit<Account, 'id'>) => void;
   onDeleteAccount?: (accountId: string) => void;
   onArchiveAccount?: (accountId: string) => void;
@@ -64,15 +71,27 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   onOpenAddTransaction,
   onOpenChat,
   onUpdateAccountBalance,
+  onUpdateAccount,
   onAddAccount,
   onDeleteAccount,
   onArchiveAccount,
   bottomInset = 20,
 }) => {
   const [period, setPeriod] = useState<'today' | 'month' | 'net'>('net');
+  const [viewMode, setViewMode] = useState<WalletViewMode>('stack');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [expandedStacks, setExpandedStacks] = useState<Record<string, boolean>>({});
+
+  // Edit Account Sheet State
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [editBalanceText, setEditBalanceText] = useState('');
   const [editBalanceExpr, setEditBalanceExpr] = useState('');
+  const [editVariantText, setEditVariantText] = useState('');
+  const [editPhotoUri, setEditPhotoUri] = useState<string | null>(null);
+  const [showCardCustomize, setShowCardCustomize] = useState(false);
+
   const [isStandaloneCalculatorOpen, setIsStandaloneCalculatorOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -80,17 +99,72 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
   const [selectedInstitution, setSelectedInstitution] = useState<Institution | null>(INSTITUTIONS_LIST[0]);
   const [newAccountName, setNewAccountName] = useState(INSTITUTIONS_LIST[0].name);
+  const [newAccountVariant, setNewAccountVariant] = useState(INSTITUTIONS_LIST[0].defaultSubtitle);
   const [newAccountBalance, setNewAccountBalance] = useState('');
+  const [newAccountPhotoUri, setNewAccountPhotoUri] = useState<string | null>(null);
   const [isNewAccountKeypadOpen, setIsNewAccountKeypadOpen] = useState(false);
+
+  const maskedText = formatMaskedCurrency(currency);
+
+  const formatMaybeMasked = (val: number, cur = currency) =>
+    isBalanceHidden ? maskedText : formatCurrency(val, cur);
 
   const handlePeriodChange = (newPeriod: 'today' | 'month' | 'net') => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setPeriod(newPeriod);
   };
 
-  const handleSelectInstitution = (inst: Institution) => {
+  const handleViewModeChange = (mode: WalletViewMode) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setViewMode(mode);
+  };
+
+  const toggleSectionCollapsed = (key: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsedSections(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const toggleStackExpanded = (key: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedStacks(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const pickCardBackgroundImage = async (): Promise<string | null> => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Permission Required',
+          'Allow photo library access to customize your account card background.'
+        );
+        return null;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [16, 10],
+        quality: 0.75,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        return result.assets[0].uri;
+      }
+    } catch {
+      Alert.alert('Photo Picker Unavailable', 'Could not open the image picker on this device.');
+    }
+    return null;
+  };
+
+  const handleSelectInstitution = (inst: Institution | null) => {
     setSelectedInstitution(inst);
-    setNewAccountName(inst.name);
+    if (inst) {
+      setNewAccountName(inst.shortName);
+      setNewAccountVariant(inst.variants?.[0] || inst.defaultSubtitle);
+    } else {
+      setNewAccountName('Cash Wallet');
+      setNewAccountVariant('Cash');
+    }
   };
 
   const handleCreateAccount = (overrideBalance?: number) => {
@@ -109,10 +183,13 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       color: selectedInstitution?.color || '#508A59',
       icon: selectedInstitution?.category === 'wallet' ? 'phone-portrait-outline' : 'business-outline',
       institutionId: selectedInstitution?.id,
+      cardVariant: newAccountVariant.trim() || undefined,
+      backgroundImageUri: newAccountPhotoUri,
     });
 
     setIsAddAccountOpen(false);
     setNewAccountBalance('');
+    setNewAccountPhotoUri(null);
     setIsNewAccountKeypadOpen(false);
   };
 
@@ -138,7 +215,6 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const totalAssets = calculateTotalAssets(accounts);
   const totalLiabilities = calculateTotalLiabilities(accounts, debts);
 
-  // Calculate Money In (Income) & Money Out (Expenses) for Today & Month using local timezone
   const todayStr = getLocalDateString();
   const thisMonthStr = getLocalYearMonth();
 
@@ -161,7 +237,6 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const netCashflowMonth = incomeMonth - spentMonth;
   const netCashflowToday = incomeToday - spentToday;
 
-  // Last 7 days mini bar chart data
   const last7Days = Array.from({ length: 7 }).map((_, i) => {
     const dayKey = shiftLocalDate(todayStr, -(6 - i));
     const [y, m, dayNum] = dayKey.split('-').map(Number);
@@ -178,37 +253,119 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const activeAccounts = useMemo(() => accounts.filter(a => !a.archivedAt), [accounts]);
   const archivedAccounts = useMemo(() => accounts.filter(a => Boolean(a.archivedAt)), [accounts]);
 
-  // Group active accounts by category
-  const walletAccounts = activeAccounts.filter(a => {
-    const inst = getInstitution(a.institutionId || a.name);
-    return inst?.category === 'wallet';
-  });
+  // Partition active accounts cleanly into non-overlapping groups
+  const grouped = useMemo(() => {
+    const cash: Account[] = [];
+    const ewallets: Account[] = [];
+    const digitalBanks: Account[] = [];
+    const traditionalBanks: Account[] = [];
+    const credit: Account[] = [];
+    const investments: Account[] = [];
 
-  const digitalBankAccounts = activeAccounts.filter(a => {
-    const inst = getInstitution(a.institutionId || a.name);
-    return inst?.category === 'digital_bank';
-  });
+    for (const acc of activeAccounts) {
+      const inst = getInstitution(acc.institutionId || acc.name);
+      if (acc.type === 'credit' || acc.type === 'loans' || inst?.category === 'credit_line') {
+        credit.push(acc);
+      } else if (acc.type === 'stocks' || acc.type === 'crypto' || acc.type === 'assets') {
+        investments.push(acc);
+      } else if (inst?.category === 'wallet') {
+        ewallets.push(acc);
+      } else if (inst?.category === 'digital_bank') {
+        digitalBanks.push(acc);
+      } else if (
+        inst?.category === 'traditional_bank' ||
+        acc.name.toLowerCase().includes('bank')
+      ) {
+        traditionalBanks.push(acc);
+      } else {
+        cash.push(acc);
+      }
+    }
 
-  const traditionalBankAccounts = activeAccounts.filter(a => {
-    const inst = getInstitution(a.institutionId || a.name);
-    return inst?.category === 'traditional_bank' || (a.type === 'debit' && !inst && a.name.toLowerCase().includes('bank'));
-  });
+    return { cash, ewallets, digitalBanks, traditionalBanks, credit, investments };
+  }, [activeAccounts]);
 
-  const cashAccounts = activeAccounts.filter(a => {
-    const inst = getInstitution(a.institutionId || a.name);
-    return !inst && a.type === 'debit' && !a.name.toLowerCase().includes('bank');
-  });
-
-  const creditAccounts = activeAccounts.filter(a => a.type === 'credit');
-  const investmentAccounts = activeAccounts.filter(a => a.type === 'stocks' || a.type === 'crypto' || a.type === 'assets');
-
-  const getAccountIconName = (acc: Account): keyof typeof Ionicons.glyphMap => {
-    if (acc.type === 'credit') return 'card-outline';
-    if (acc.type === 'stocks') return 'trending-up-outline';
-    if (acc.type === 'crypto') return 'logo-bitcoin';
-    if (acc.name.toLowerCase().includes('bank')) return 'business-outline';
-    return 'cash-outline';
+  const openAccountEditor = (account: Account) => {
+    setEditingAccount(account);
+    setEditBalanceText(account.balance === 0 ? '' : account.balance.toString());
+    setEditBalanceExpr('');
+    setEditVariantText(account.cardVariant || '');
+    setEditPhotoUri(account.backgroundImageUri || null);
+    setShowCardCustomize(false);
   };
+
+  const editingInstitution = editingAccount
+    ? getInstitution(editingAccount.institutionId || editingAccount.name)
+    : undefined;
+
+  const allFilterChips: { key: CategoryFilter; label: string; count: number }[] = [
+    { key: 'all', label: 'All', count: activeAccounts.length },
+    { key: 'cash', label: 'Cash', count: grouped.cash.length },
+    { key: 'ewallets', label: 'E-wallets', count: grouped.ewallets.length },
+    { key: 'digital_banks', label: 'Digital banks', count: grouped.digitalBanks.length },
+    { key: 'banks', label: 'Bank accounts', count: grouped.traditionalBanks.length },
+    { key: 'credit', label: 'Credit cards', count: grouped.credit.length },
+    { key: 'investments', label: 'Investments', count: grouped.investments.length },
+  ];
+  const filterChips = allFilterChips.filter(chip => chip.key === 'all' || chip.count > 0);
+
+  const sectionsToRender = [
+    {
+      key: 'cash',
+      filterKey: 'cash' as CategoryFilter,
+      title: 'Cash',
+      dotColor: '#508A59',
+      items: grouped.cash,
+      isCredit: false,
+    },
+    {
+      key: 'ewallets',
+      filterKey: 'ewallets' as CategoryFilter,
+      title: 'E-wallets',
+      dotColor: '#005CE6',
+      items: grouped.ewallets,
+      isCredit: false,
+    },
+    {
+      key: 'digital_banks',
+      filterKey: 'digital_banks' as CategoryFilter,
+      title: 'Digital banks',
+      dotColor: '#00E5FF',
+      items: grouped.digitalBanks,
+      isCredit: false,
+    },
+    {
+      key: 'banks',
+      filterKey: 'banks' as CategoryFilter,
+      title: 'Bank accounts',
+      dotColor: '#3B82F6',
+      items: grouped.traditionalBanks,
+      isCredit: false,
+    },
+    {
+      key: 'credit',
+      filterKey: 'credit' as CategoryFilter,
+      title: 'Credit cards & loans',
+      dotColor: '#F59E0B',
+      items: grouped.credit,
+      isCredit: true,
+    },
+    {
+      key: 'investments',
+      filterKey: 'investments' as CategoryFilter,
+      title: 'Investments & assets',
+      dotColor: '#8B5CF6',
+      items: grouped.investments,
+      isCredit: false,
+    },
+  ].filter(sec => sec.items.length > 0 && (categoryFilter === 'all' || categoryFilter === sec.filterKey));
+
+  const viewModes: { mode: WalletViewMode; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
+    { mode: 'stack', icon: 'layers-outline', label: 'Stacked deck view' },
+    { mode: 'banner', icon: 'albums-outline', label: 'Branded banner view' },
+    { mode: 'grid', icon: 'grid-outline', label: 'Grid view' },
+    { mode: 'compact', icon: 'list-outline', label: 'Compact list view' },
+  ];
 
   return (
     <ScrollView
@@ -219,52 +376,68 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     >
       {/* Home Summary Section */}
       <View style={styles.summaryContainer}>
-        {/* Spent / Net Balance Card */}
         <View style={styles.spentTodayCard}>
-          <View style={styles.periodRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.periodChip,
-                period === 'net' && styles.periodChipActive,
-                Platform.OS === 'ios' && pressed && styles.chipPressed,
-              ]}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
-              onPress={() => handlePeriodChange('net')}
-            >
-              <Text style={[styles.periodChipText, period === 'net' && styles.periodChipTextActive]}>
-                Net Worth
-              </Text>
-            </Pressable>
+          <View style={styles.periodHeaderRow}>
+            <View style={styles.periodRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.periodChip,
+                  period === 'net' && styles.periodChipActive,
+                  Platform.OS === 'ios' && pressed && styles.chipPressed,
+                ]}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
+                onPress={() => handlePeriodChange('net')}
+              >
+                <Text style={[styles.periodChipText, period === 'net' && styles.periodChipTextActive]}>
+                  Net Worth
+                </Text>
+              </Pressable>
 
-            <Pressable
-              style={({ pressed }) => [
-                styles.periodChip,
-                period === 'month' && styles.periodChipActive,
-                Platform.OS === 'ios' && pressed && styles.chipPressed,
-              ]}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
-              onPress={() => handlePeriodChange('month')}
-            >
-              <Text style={[styles.periodChipText, period === 'month' && styles.periodChipTextActive]}>
-                Month
-              </Text>
-            </Pressable>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.periodChip,
+                  period === 'month' && styles.periodChipActive,
+                  Platform.OS === 'ios' && pressed && styles.chipPressed,
+                ]}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
+                onPress={() => handlePeriodChange('month')}
+              >
+                <Text style={[styles.periodChipText, period === 'month' && styles.periodChipTextActive]}>
+                  Month
+                </Text>
+              </Pressable>
 
+              <Pressable
+                style={({ pressed }) => [
+                  styles.periodChip,
+                  period === 'today' && styles.periodChipActive,
+                  Platform.OS === 'ios' && pressed && styles.chipPressed,
+                ]}
+                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
+                onPress={() => handlePeriodChange('today')}
+              >
+                <Text style={[styles.periodChipText, period === 'today' && styles.periodChipTextActive]}>
+                  Today
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Balance Privacy Eye Toggle (matches Image 1) */}
             <Pressable
-              style={({ pressed }) => [
-                styles.periodChip,
-                period === 'today' && styles.periodChipActive,
-                Platform.OS === 'ios' && pressed && styles.chipPressed,
-              ]}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-              android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
-              onPress={() => handlePeriodChange('today')}
+              accessibilityRole="button"
+              accessibilityLabel={isBalanceHidden ? 'Show balances' : 'Hide balances'}
+              hitSlop={10}
+              style={({ pressed }) => [styles.privacyEyeBtn, pressed && { opacity: 0.7 }]}
+              onPress={() => setIsBalanceHidden(prev => !prev)}
             >
-              <Text style={[styles.periodChipText, period === 'today' && styles.periodChipTextActive]}>
-                Today
-              </Text>
+              <Ionicons
+                name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={theme.textSecondary}
+              />
             </Pressable>
           </View>
 
@@ -274,20 +447,20 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
 
           <Text style={styles.metricBigAmount} numberOfLines={1} adjustsFontSizeToFit>
             {period === 'net'
-              ? formatCurrency(netWorth, currency)
+              ? formatMaybeMasked(netWorth)
               : period === 'month'
-              ? formatCurrency(netCashflowMonth, currency)
-              : formatCurrency(netCashflowToday, currency)}
+              ? formatMaybeMasked(netCashflowMonth)
+              : formatMaybeMasked(netCashflowToday)}
           </Text>
 
-          {/* Tarsi Money In & Money Out Dual Inflow/Outflow Indicators */}
+          {/* Dual Inflow/Outflow or Assets/Liabilities Indicators */}
           <View style={styles.metricSubRow}>
             <View style={[styles.submetricPill, { backgroundColor: '#13231B' }]}>
               <Ionicons name="arrow-down" size={13} color={theme.success} />
               <Text style={[styles.submetricText, { color: theme.success }]}>
                 {period === 'net'
-                  ? `Assets: ${formatCurrency(totalAssets, currency)}`
-                  : `In: ${formatCurrency(period === 'month' ? incomeMonth : incomeToday, currency)}`}
+                  ? `Assets: ${formatMaybeMasked(totalAssets)}`
+                  : `In: ${formatMaybeMasked(period === 'month' ? incomeMonth : incomeToday)}`}
               </Text>
             </View>
 
@@ -295,8 +468,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Ionicons name="arrow-up" size={13} color={theme.danger} />
               <Text style={[styles.submetricText, { color: theme.danger }]}>
                 {period === 'net'
-                  ? `Debts: ${formatCurrency(totalLiabilities, currency)}`
-                  : `Out: ${formatCurrency(period === 'month' ? spentMonth : spentToday, currency)}`}
+                  ? `Debts: ${formatMaybeMasked(totalLiabilities)}`
+                  : `Out: ${formatMaybeMasked(period === 'month' ? spentMonth : spentToday)}`}
               </Text>
             </View>
           </View>
@@ -332,7 +505,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         </View>
       </View>
 
-      {/* Core Quick Action Pills - Scrollable so it never overflows or overlaps on any screen */}
+      {/* Quick Action Pills */}
       <View style={styles.quickActionsContainer}>
         <ScrollView
           horizontal
@@ -384,7 +557,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
             onPress={() => setIsStandaloneCalculatorOpen(true)}
           >
             <View style={[styles.actionIconBox, { backgroundColor: '#162C20' }]}>
-              <Ionicons name="calculator-outline" size={18} color="#74B87E" />
+              <Ionicons name="calculator-outline" size={18} color={theme.primaryLight} />
             </View>
             <Text style={styles.actionPillLabel} numberOfLines={1}>Calculator</Text>
           </ScalePressable>
@@ -407,91 +580,140 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         </ScrollView>
       </View>
 
-      {/* Section Header with Add Account Button */}
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionHeading}>Your Accounts</Text>
-        <ScalePressable
-          pressScale={0.94}
-          style={styles.addAccountButton}
-          hitSlop={8}
-          onPress={() => setIsAddAccountOpen(true)}
-        >
-          <Ionicons name="add" size={16} color={theme.primary} />
-          <Text style={styles.addAccountButtonText}>Add Account</Text>
-        </ScalePressable>
+      {/* Account Category Filter Chips (Image 1) */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterPillsScroll}
+      >
+        {filterChips.map(chip => {
+          const isActive = categoryFilter === chip.key;
+          return (
+            <Pressable
+              key={chip.key}
+              style={({ pressed }) => [
+                styles.walletFilterChip,
+                isActive && styles.walletFilterChipActive,
+                pressed && { opacity: 0.78 },
+              ]}
+              onPress={() => {
+                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                setCategoryFilter(chip.key);
+              }}
+            >
+              <Text style={[styles.walletFilterChipText, isActive && styles.walletFilterChipTextActive]}>
+                {chip.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* Account Count + View Switcher Bar + Add Account (Image 1) */}
+      <View style={styles.viewToolbarRow}>
+        <View style={styles.viewToolbarLeft}>
+          <Text style={styles.accountCountText}>
+            {activeAccounts.length} {activeAccounts.length === 1 ? 'account' : 'accounts'}
+          </Text>
+          <ScalePressable
+            pressScale={0.94}
+            style={styles.addAccountMiniBtn}
+            hitSlop={8}
+            onPress={() => setIsAddAccountOpen(true)}
+          >
+            <Ionicons name="add" size={15} color={theme.primaryLight} />
+            <Text style={styles.addAccountMiniText}>Add</Text>
+          </ScalePressable>
+        </View>
+
+        <View style={styles.viewSwitcherPill}>
+          {viewModes.map(vm => {
+            const active = viewMode === vm.mode;
+            return (
+              <Pressable
+                key={vm.mode}
+                accessibilityRole="button"
+                accessibilityLabel={vm.label}
+                hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
+                style={[styles.viewSwitchIconBtn, active && styles.viewSwitchIconBtnActive]}
+                onPress={() => handleViewModeChange(vm.mode)}
+              >
+                <Ionicons
+                  name={vm.icon}
+                  size={16}
+                  color={active ? '#FFFFFF' : theme.textSecondary}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
-      {/* 1. E-Wallets (GCash, Maya, ShopeePay, GrabPay, Coins.ph, PayPal) */}
-      {walletAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={styles.groupBadgeDot} />
-            <Text style={styles.accountGroupTitle}>E-Wallets & EMIs</Text>
-            <Text style={styles.accountGroupCount}>{walletAccounts.length}</Text>
-          </View>
-          {walletAccounts.map(account => renderAccountCard(account))}
-        </View>
-      )}
+      {/* Account Groups */}
+      {sectionsToRender.map(sec => {
+        const isCollapsed = Boolean(collapsedSections[sec.key]);
+        const isExpandedDeck = Boolean(expandedStacks[sec.key]);
+        const subtotal = sec.items.reduce(
+          (sum, acc) => sum + (sec.isCredit ? -Math.max(0, acc.balance) : acc.balance),
+          0
+        );
 
-      {/* 2. Licensed Digital Banks (GoTyme, MariBank, Maya Bank, Tonik, UNO, CIMB, OFBank) */}
-      {digitalBankAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={[styles.groupBadgeDot, { backgroundColor: '#00F5FA' }]} />
-            <Text style={styles.accountGroupTitle}>Digital Banks</Text>
-            <Text style={styles.accountGroupCount}>{digitalBankAccounts.length}</Text>
-          </View>
-          {digitalBankAccounts.map(account => renderAccountCard(account))}
-        </View>
-      )}
+        return (
+          <View key={sec.key} style={styles.accountGroupContainer}>
+            {/* Collapsible Section Header with Subtotal */}
+            <View style={styles.sectionHeaderRow}>
+              <Pressable
+                style={({ pressed }) => [styles.sectionCollapseTrigger, pressed && { opacity: 0.72 }]}
+                onPress={() => toggleSectionCollapsed(sec.key)}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <View style={[styles.groupBadgeDot, { backgroundColor: sec.dotColor }]} />
+                <Text style={styles.sectionGroupTitle}>{sec.title}</Text>
+                <Ionicons
+                  name={isCollapsed ? 'chevron-forward' : 'chevron-down'}
+                  size={14}
+                  color={theme.textSecondary}
+                />
+              </Pressable>
 
-      {/* 3. Traditional Commercial Banks (BPI, BDO, Metrobank, UnionBank, etc.) */}
-      {traditionalBankAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={[styles.groupBadgeDot, { backgroundColor: '#3B82F6' }]} />
-            <Text style={styles.accountGroupTitle}>Traditional Banks</Text>
-            <Text style={styles.accountGroupCount}>{traditionalBankAccounts.length}</Text>
-          </View>
-          {traditionalBankAccounts.map(account => renderAccountCard(account))}
-        </View>
-      )}
+              <View style={styles.sectionHeaderRight}>
+                {viewMode === 'stack' && sec.items.length > 1 && !isCollapsed && (
+                  <Pressable
+                    style={styles.fanToggleBtn}
+                    onPress={() => toggleStackExpanded(sec.key)}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.fanToggleText}>
+                      {isExpandedDeck ? 'Stack' : 'Expand'}
+                    </Text>
+                  </Pressable>
+                )}
+                <Text style={styles.sectionSubtotalText}>
+                  {formatMaybeMasked(subtotal)}
+                </Text>
+              </View>
+            </View>
 
-      {/* 4. Physical Cash */}
-      {cashAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={[styles.groupBadgeDot, { backgroundColor: '#508A59' }]} />
-            <Text style={styles.accountGroupTitle}>Cash & Physical Wallets</Text>
-            <Text style={styles.accountGroupCount}>{cashAccounts.length}</Text>
+            {/* Cards List / Stack / Grid */}
+            {!isCollapsed && (
+              <View style={viewMode === 'grid' ? styles.gridSectionWrap : undefined}>
+                {sec.items.map((account, idx) => (
+                  <WalletAccountCard
+                    key={account.id}
+                    account={account}
+                    viewMode={viewMode}
+                    isBalanceHidden={isBalanceHidden}
+                    index={idx}
+                    isLastInStack={idx === sec.items.length - 1}
+                    isExpandedStack={isExpandedDeck}
+                    onPress={() => openAccountEditor(account)}
+                  />
+                ))}
+              </View>
+            )}
           </View>
-          {cashAccounts.map(account => renderAccountCard(account))}
-        </View>
-      )}
-
-      {/* 5. Credit Cards & Borrowing Liabilities */}
-      {creditAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={[styles.groupBadgeDot, { backgroundColor: '#F59E0B' }]} />
-            <Text style={styles.accountGroupTitle}>Credit Cards & Liabilities</Text>
-            <Text style={styles.accountGroupCount}>{creditAccounts.length}</Text>
-          </View>
-          {creditAccounts.map(account => renderAccountCard(account, true))}
-        </View>
-      )}
-
-      {/* 6. Investments, Crypto & Assets */}
-      {investmentAccounts.length > 0 && (
-        <View style={styles.accountGroupContainer}>
-          <View style={styles.accountGroupHeaderRow}>
-            <View style={[styles.groupBadgeDot, { backgroundColor: '#8B5CF6' }]} />
-            <Text style={styles.accountGroupTitle}>Investments & Assets</Text>
-            <Text style={styles.accountGroupCount}>{investmentAccounts.length}</Text>
-          </View>
-          {investmentAccounts.map(account => renderAccountCard(account))}
-        </View>
-      )}
+        );
+      })}
 
       {/* Collapsed Archived Accounts Disclosure */}
       {archivedAccounts.length > 0 && (
@@ -514,16 +736,23 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
             />
           </Pressable>
           {showArchived &&
-            archivedAccounts.map(account =>
-              renderAccountCard(account, account.type === 'credit')
-            )}
+            archivedAccounts.map((account, idx) => (
+              <WalletAccountCard
+                key={account.id}
+                account={account}
+                viewMode={viewMode === 'stack' ? 'banner' : viewMode}
+                isBalanceHidden={isBalanceHidden}
+                index={idx}
+                onPress={() => openAccountEditor(account)}
+              />
+            ))}
         </View>
       )}
 
-      {/* Bottom spacer calculated dynamically so the floating dock NEVER overlaps content */}
+      {/* Bottom spacer */}
       <View style={{ height: bottomInset + 110 }} />
 
-      {/* Edit Account Balance Modal (with CalculatorKeypad & Delete Confirmation) */}
+      {/* Edit Account & Card Appearance Sheet */}
       <Modal
         visible={!!editingAccount}
         transparent
@@ -533,10 +762,36 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         <View style={styles.modalOverlay}>
           <View style={[styles.editSheetCard, { paddingBottom: Math.max(bottomInset, 18) }]}>
             <View style={styles.modalHeaderRow}>
-              <View>
-                <Text style={styles.editCardTitle}>Edit Balance</Text>
-                <Text style={styles.editCardSub}>{editingAccount?.name}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.editCardTitle}>{editingAccount?.name}</Text>
+                <Text style={styles.editCardSub}>
+                  {editVariantText || editingInstitution?.defaultSubtitle || editingAccount?.type}
+                </Text>
               </View>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.customizePillBtn,
+                  showCardCustomize && styles.customizePillBtnActive,
+                  pressed && { opacity: 0.78 },
+                ]}
+                onPress={() => setShowCardCustomize(prev => !prev)}
+              >
+                <Ionicons
+                  name="color-palette-outline"
+                  size={15}
+                  color={showCardCustomize ? '#FFFFFF' : theme.primaryLight}
+                />
+                <Text
+                  style={[
+                    styles.customizePillText,
+                    showCardCustomize && { color: '#FFFFFF' },
+                  ]}
+                >
+                  Card Style
+                </Text>
+              </Pressable>
+
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close"
@@ -548,40 +803,128 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               </Pressable>
             </View>
 
-            <View style={styles.editAmountHero}>
-              {editBalanceExpr ? (
-                <Text style={styles.editAmountExpr} numberOfLines={1}>
-                  {editBalanceExpr}
-                </Text>
-              ) : null}
-              <View style={styles.editAmountRow}>
-                <Text style={styles.currencyPrefix}>
-                  {currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `}
-                </Text>
-                <Text style={styles.editAmountValue} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatNumberWithCommas(editBalanceText || '0')}
-                </Text>
-              </View>
-            </View>
+            {/* Optional Card Customization Panel (Variant & Photo Background) */}
+            {showCardCustomize ? (
+              <View style={styles.customizeCardPanel}>
+                <Text style={styles.inputFieldLabel}>Card Label / Variant</Text>
+                {editingInstitution?.variants && editingInstitution.variants.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.variantPillsRow}
+                  >
+                    {editingInstitution.variants.map(v => {
+                      const active = editVariantText === v;
+                      return (
+                        <Pressable
+                          key={v}
+                          style={[styles.variantChip, active && styles.variantChipActive]}
+                          onPress={() => setEditVariantText(v)}
+                        >
+                          <Text style={[styles.variantChipText, active && styles.variantChipTextActive]}>
+                            {v}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
 
-            <CalculatorKeypad
-              currency={editingAccount?.currency || currency}
-              initialValue={editBalanceText || '0'}
-              showPreview={false}
-              compact
-              onValueChange={(_val, cur, expr) => {
-                setEditBalanceText(cur);
-                setEditBalanceExpr(expr);
-              }}
-              showFooterAction
-              footerActionLabel="Save Balance"
-              onFooterActionPress={resolvedVal => {
-                if (editingAccount) {
-                  onUpdateAccountBalance?.(editingAccount.id, resolvedVal);
-                  setEditingAccount(null);
-                }
-              }}
-            />
+                <TextInput
+                  style={[styles.textInputFull, { marginBottom: 12 }]}
+                  value={editVariantText}
+                  onChangeText={setEditVariantText}
+                  placeholder="e.g. Maya Black, Savings, Cash"
+                  placeholderTextColor={theme.placeholder}
+                />
+
+                <Text style={styles.inputFieldLabel}>Custom Photo Background</Text>
+                <View style={styles.photoPickerRow}>
+                  <Pressable
+                    style={styles.pickPhotoBtn}
+                    onPress={async () => {
+                      const uri = await pickCardBackgroundImage();
+                      if (uri) setEditPhotoUri(uri);
+                    }}
+                  >
+                    <Ionicons name="image-outline" size={16} color="#FFFFFF" />
+                    <Text style={styles.pickPhotoBtnText}>
+                      {editPhotoUri ? 'Change Photo' : 'Choose Photo'}
+                    </Text>
+                  </Pressable>
+
+                  {editPhotoUri ? (
+                    <Pressable
+                      style={styles.removePhotoBtn}
+                      onPress={() => setEditPhotoUri(null)}
+                    >
+                      <Ionicons name="close-circle-outline" size={16} color={theme.dangerText} />
+                      <Text style={styles.removePhotoBtnText}>Remove</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                <Pressable
+                  style={styles.saveStyleBtn}
+                  onPress={() => {
+                    if (editingAccount) {
+                      onUpdateAccount?.(editingAccount.id, {
+                        cardVariant: editVariantText.trim() || undefined,
+                        backgroundImageUri: editPhotoUri,
+                      });
+                      setShowCardCustomize(false);
+                    }
+                  }}
+                >
+                  <Text style={styles.saveBtnText}>Apply Card Style</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <View style={styles.editAmountHero}>
+                  {editBalanceExpr ? (
+                    <Text style={styles.editAmountExpr} numberOfLines={1}>
+                      {editBalanceExpr}
+                    </Text>
+                  ) : null}
+                  <View style={styles.editAmountRow}>
+                    <Text style={styles.currencyPrefix}>
+                      {getCurrencySymbol(currency)}
+                    </Text>
+                    <Text style={styles.editAmountValue} numberOfLines={1} adjustsFontSizeToFit>
+                      {formatNumberWithCommas(editBalanceText || '0')}
+                    </Text>
+                  </View>
+                </View>
+
+                <CalculatorKeypad
+                  currency={editingAccount?.currency || currency}
+                  initialValue={editBalanceText || '0'}
+                  showPreview={false}
+                  compact
+                  onValueChange={(_val, cur, expr) => {
+                    setEditBalanceText(cur);
+                    setEditBalanceExpr(expr);
+                  }}
+                  showFooterAction
+                  footerActionLabel="Save Balance"
+                  onFooterActionPress={resolvedVal => {
+                    if (editingAccount) {
+                      if (onUpdateAccount) {
+                        onUpdateAccount(editingAccount.id, {
+                          balance: resolvedVal,
+                          cardVariant: editVariantText.trim() || undefined,
+                          backgroundImageUri: editPhotoUri,
+                        });
+                      } else {
+                        onUpdateAccountBalance?.(editingAccount.id, resolvedVal);
+                      }
+                      setEditingAccount(null);
+                    }
+                  }}
+                />
+              </>
+            )}
 
             <View style={styles.accountActionsRow}>
               <Pressable
@@ -613,7 +956,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                   }
                 }}
               >
-                <Ionicons name="trash-outline" size={16} color="#FCA5A5" />
+                <Ionicons name="trash-outline" size={16} color={theme.dangerText} />
                 <Text style={styles.deleteAccountBtnText}>Delete Account</Text>
               </Pressable>
             </View>
@@ -657,16 +1000,34 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <ScrollView
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
-                  style={{ maxHeight: isNewAccountKeypadOpen ? 220 : 380 }}
+                  style={{ maxHeight: isNewAccountKeypadOpen ? 220 : 410 }}
                 >
-                  <Text style={styles.selectInstitutionLabel}>Institution</Text>
+                  <Text style={styles.selectInstitutionLabel}>Institution or Custom Cash</Text>
 
-                  {/* Institutions Horizontal Carousel */}
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.institutionsScroll}
                   >
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.institutionChip,
+                        !selectedInstitution && styles.institutionChipActive,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                      onPress={() => handleSelectInstitution(null)}
+                    >
+                      <View style={[styles.institutionLogoBox, { backgroundColor: '#1F3426' }]}>
+                        <Ionicons name="cash-outline" size={20} color={theme.primaryLight} />
+                      </View>
+                      <Text
+                        style={[styles.institutionChipName, !selectedInstitution && styles.institutionChipNameActive]}
+                        numberOfLines={1}
+                      >
+                        Cash
+                      </Text>
+                    </Pressable>
+
                     {INSTITUTIONS_LIST.map(inst => {
                       const isSelected = selectedInstitution?.id === inst.id;
                       return (
@@ -693,18 +1054,71 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     })}
                   </ScrollView>
 
-                  {/* Account Name Input */}
                   <Text style={styles.inputFieldLabel}>Account Name</Text>
                   <TextInput
                     style={styles.textInputFull}
                     value={newAccountName}
                     onChangeText={setNewAccountName}
-                    placeholder="e.g. My GCash, GoTyme Savings"
-                    placeholderTextColor="#7C8E88"
+                    placeholder="e.g. GCash, Maya, Cash Wallet"
+                    placeholderTextColor={theme.placeholder}
                     onFocus={() => setIsNewAccountKeypadOpen(false)}
                   />
 
-                  {/* Starting Balance Field (taps open CalculatorKeypad) */}
+                  {selectedInstitution?.variants && selectedInstitution.variants.length > 0 && (
+                    <View style={{ marginTop: 12 }}>
+                      <Text style={styles.inputFieldLabel}>Card Variant</Text>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.variantPillsRow}
+                      >
+                        {selectedInstitution.variants.map(v => {
+                          const active = newAccountVariant === v;
+                          return (
+                            <Pressable
+                              key={v}
+                              style={[styles.variantChip, active && styles.variantChipActive]}
+                              onPress={() => setNewAccountVariant(v)}
+                            >
+                              <Text style={[styles.variantChipText, active && styles.variantChipTextActive]}>
+                                {v}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  {!selectedInstitution && (
+                    <View style={{ marginTop: 12 }}>
+                      <Text style={styles.inputFieldLabel}>Card Background Photo (Optional)</Text>
+                      <View style={styles.photoPickerRow}>
+                        <Pressable
+                          style={styles.pickPhotoBtn}
+                          onPress={async () => {
+                            const uri = await pickCardBackgroundImage();
+                            if (uri) setNewAccountPhotoUri(uri);
+                          }}
+                        >
+                          <Ionicons name="image-outline" size={16} color="#FFFFFF" />
+                          <Text style={styles.pickPhotoBtnText}>
+                            {newAccountPhotoUri ? 'Photo Selected' : 'Pick Photo'}
+                          </Text>
+                        </Pressable>
+                        {newAccountPhotoUri ? (
+                          <Pressable
+                            style={styles.removePhotoBtn}
+                            onPress={() => setNewAccountPhotoUri(null)}
+                          >
+                            <Ionicons name="close-circle-outline" size={16} color={theme.dangerText} />
+                            <Text style={styles.removePhotoBtnText}>Clear</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    </View>
+                  )}
+
                   <Text style={[styles.inputFieldLabel, { marginTop: 14 }]}>Starting Balance</Text>
                   <Pressable
                     accessibilityRole="button"
@@ -718,7 +1132,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     }}
                   >
                     <Text style={styles.currencyPrefix}>
-                      {currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `}
+                      {getCurrencySymbol(currency)}
                     </Text>
                     <Text style={styles.balanceDisplayValue}>
                       {formatNumberWithCommas(newAccountBalance || '0')}
@@ -726,7 +1140,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     <Ionicons
                       name="calculator-outline"
                       size={18}
-                      color={isNewAccountKeypadOpen ? '#74B87E' : theme.textSecondary}
+                      color={isNewAccountKeypadOpen ? theme.primaryLight : theme.textSecondary}
                     />
                   </Pressable>
                 </ScrollView>
@@ -761,7 +1175,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         </TouchableWithoutFeedback>
       </Modal>
 
-      {/* Tarsi Standalone Calculator Sheet */}
+      {/* Standalone Calculator Sheet */}
       <CalculatorModal
         visible={isStandaloneCalculatorOpen}
         currency={currency}
@@ -774,53 +1188,6 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       />
     </ScrollView>
   );
-
-  function renderAccountCard(account: Account, isCredit = false) {
-    const inst = getInstitution(account.institutionId || account.name);
-
-    return (
-      <ScalePressable
-        key={account.id}
-        pressScale={0.98}
-        style={styles.accountCard}
-        android_ripple={{ color: 'rgba(255, 255, 255, 0.06)', borderless: false }}
-        onPress={() => {
-          setEditingAccount(account);
-          setEditBalanceText(account.balance === 0 ? '' : account.balance.toString());
-          setEditBalanceExpr('');
-        }}
-      >
-        {/* Official Institution Logo Badge or Vector Icon */}
-        <View style={[styles.accountIconFrame, { backgroundColor: inst ? '#FFFFFF' : `${account.color}22` }]}>
-          {inst ? (
-            <Image source={inst.logo} style={styles.accountOfficialLogo} resizeMode="contain" />
-          ) : (
-            <Ionicons name={getAccountIconName(account)} size={22} color={account.color} />
-          )}
-        </View>
-
-        <View style={styles.accountNameCol}>
-          <Text style={styles.accountTitle} numberOfLines={1}>{account.name}</Text>
-          <Text style={styles.accountSub} numberOfLines={1}>
-            {inst?.category === 'digital_bank'
-              ? 'Digital Bank'
-              : inst?.category === 'wallet'
-              ? 'E-Wallet'
-              : isCredit && account.creditLimit
-              ? `Limit ${formatCurrency(account.creditLimit, account.currency)}`
-              : account.type.charAt(0).toUpperCase() + account.type.slice(1)}
-          </Text>
-        </View>
-
-        <View style={styles.accountBalanceCol}>
-          <Text style={[styles.accountBalanceText, isCredit && { color: theme.danger }]}>
-            {isCredit ? `-${formatCurrency(account.balance, account.currency)}` : formatCurrency(account.balance, account.currency)}
-          </Text>
-          <Text style={styles.accountCurrencyLabel}>{account.currency}</Text>
-        </View>
-      </ScalePressable>
-    );
-  }
 };
 
 const styles = StyleSheet.create({
@@ -840,11 +1207,26 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface1,
     borderRadius: 24,
     padding: 20,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  periodHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
   periodRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 14,
+  },
+  privacyEyeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.surface2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   periodChip: {
     minHeight: 40,
@@ -856,7 +1238,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   periodChipActive: {
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
   },
   chipPressed: {
     opacity: 0.75,
@@ -884,6 +1266,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.metricHero.fontWeight,
     letterSpacing: typography.metricHero.letterSpacing,
     marginVertical: 4,
+    fontVariant: ['tabular-nums'],
   },
   metricSubRow: {
     flexDirection: 'row',
@@ -900,19 +1283,21 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   submetricText: {
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 12,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   chartCard: {
     backgroundColor: theme.surface1,
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 16,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
   chartTitle: {
     color: theme.textSecondary,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -922,180 +1307,193 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    height: 56,
+    height: 66,
   },
   barWrap: {
-    flex: 1,
     alignItems: 'center',
+    flex: 1,
     gap: 6,
   },
   barTrack: {
-    width: 8,
-    height: 44,
-    backgroundColor: '#111816',
-    borderRadius: 4,
+    height: 46,
     justifyContent: 'flex-end',
-    overflow: 'hidden',
   },
   barFill: {
-    width: '100%',
-    borderRadius: 4,
+    width: 18,
+    borderRadius: 6,
   },
   barLabel: {
-    color: theme.textMuted,
-    fontSize: 10,
+    color: theme.textSecondary,
+    fontSize: 11,
     fontWeight: '600',
   },
   quickActionsContainer: {
-    marginVertical: 12,
-    backgroundColor: theme.surface1,
-    borderRadius: 22,
-    overflow: 'hidden',
+    marginBottom: 18,
   },
   quickActionsScroll: {
     flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    gap: 12,
+    gap: 10,
+    paddingRight: 8,
   },
   actionPill: {
+    width: 78,
     alignItems: 'center',
-    gap: 6,
-    minWidth: 62,
-    justifyContent: 'center',
-  },
-  actionPillPressed: {
-    opacity: 0.7,
+    backgroundColor: theme.surface1,
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+    gap: 7,
   },
   actionIconBox: {
-    width: 42,
-    height: 42,
+    width: 40,
+    height: 40,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionPillLabel: {
+    color: theme.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  /* Filter Chips + View Switcher Bar (matches Image 1) */
+  filterPillsScroll: {
+    gap: 8,
+    paddingBottom: 12,
+  },
+  walletFilterChip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: theme.surface1,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    justifyContent: 'center',
+  },
+  walletFilterChipActive: {
+    backgroundColor: '#F3E5D8',
+    borderColor: '#F3E5D8',
+  },
+  walletFilterChipText: {
     color: theme.textSecondary,
-    fontSize: 10,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  walletFilterChipTextActive: {
+    color: '#141715',
+  },
+  viewToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  viewToolbarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  accountCountText: {
+    color: theme.textSecondary,
+    fontSize: 13,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  addAccountMiniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: theme.primarySoft,
+    paddingHorizontal: 10,
+    minHeight: 34,
+    borderRadius: 10,
+  },
+  addAccountMiniText: {
+    color: theme.primaryLight,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  viewSwitcherPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.surface1,
+    borderRadius: 16,
+    padding: 3,
+    gap: 2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  viewSwitchIconBtn: {
+    width: 38,
+    height: 34,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewSwitchIconBtnActive: {
+    backgroundColor: theme.surface2,
+  },
+
+  /* Section Group Headers */
+  accountGroupContainer: {
+    marginBottom: 16,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 6,
     marginBottom: 10,
+    paddingHorizontal: 2,
   },
-  sectionHeading: {
-    color: theme.text,
-    fontSize: typography.headline.fontSize,
-    lineHeight: typography.headline.lineHeight,
-    fontWeight: typography.headline.fontWeight,
-    letterSpacing: -0.2,
-  },
-  addAccountButton: {
+  sectionCollapseTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: theme.primarySoft,
-    paddingHorizontal: 12,
-    minHeight: 36,
-    borderRadius: 12,
-  },
-  addAccountButtonText: {
-    color: '#74B87E',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  accountGroupContainer: {
-    marginBottom: 14,
-  },
-  accountGroupHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    gap: 7,
   },
   groupBadgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#005CE6',
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
-  accountGroupTitle: {
-    color: theme.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  accountGroupCount: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  accountCard: {
-    backgroundColor: theme.surface1,
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 10,
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  accountCardPressed: {
-    backgroundColor: theme.surface2,
-  },
-  accountIconFrame: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    overflow: 'hidden',
-  },
-  accountOfficialLogo: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-  },
-  accountNameCol: {
-    flex: 1,
-    marginRight: 10,
-  },
-  accountTitle: {
+  sectionGroupTitle: {
     color: theme.text,
-    fontSize: 16,
-    lineHeight: 21,
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
-  accountSub: {
-    color: theme.textSecondary,
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
+  sectionHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  accountBalanceCol: {
-    alignItems: 'flex-end',
-    flexShrink: 0,
+  fanToggleBtn: {
+    backgroundColor: theme.surface1,
+    borderRadius: 8,
+    minHeight: 32,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
-  accountBalanceText: {
-    color: theme.text,
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    fontVariant: ['tabular-nums'],
-  },
-  accountCurrencyLabel: {
+  fanToggleText: {
     color: theme.textSecondary,
     fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
+    fontWeight: '700',
   },
+  sectionSubtotalText: {
+    color: theme.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  gridSectionWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+
   archivedToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1133,6 +1531,96 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 20,
     paddingBottom: Platform.OS === 'ios' ? 32 : 18,
+  },
+  customizePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.primarySoft,
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 8,
+  },
+  customizePillBtnActive: {
+    backgroundColor: theme.primary,
+  },
+  customizePillText: {
+    color: theme.primaryLight,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  customizeCardPanel: {
+    paddingVertical: 14,
+  },
+  variantPillsRow: {
+    gap: 8,
+    paddingBottom: 10,
+  },
+  variantChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  variantChipActive: {
+    backgroundColor: theme.primarySoft,
+    borderColor: theme.primary,
+  },
+  variantChipText: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  variantChipTextActive: {
+    color: '#FFFFFF',
+  },
+  photoPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  pickPhotoBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  pickPhotoBtnText: {
+    color: theme.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  removePhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: theme.dangerSurface,
+  },
+  removePhotoBtnText: {
+    color: theme.dangerText,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  saveStyleBtn: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: theme.primaryPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editAmountHero: {
     alignItems: 'center',
@@ -1268,7 +1756,7 @@ const styles = StyleSheet.create({
     borderColor: theme.primary,
   },
   currencyPrefix: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 22,
     fontWeight: '700',
     marginRight: 8,
@@ -1284,7 +1772,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1323,10 +1811,10 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: '#3A181A',
+    backgroundColor: theme.dangerSurface,
   },
   deleteAccountBtnText: {
-    color: '#FCA5A5',
+    color: theme.dangerText,
     fontSize: 13,
     fontWeight: '700',
   },

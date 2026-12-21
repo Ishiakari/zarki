@@ -11,6 +11,8 @@ export interface Account {
   color: string;
   icon: string;
   institutionId?: string;
+  cardVariant?: string;
+  backgroundImageUri?: string | null;
   archivedAt?: string | null;
 }
 

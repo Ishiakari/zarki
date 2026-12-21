@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -89,7 +89,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleGroup}>
-            <Ionicons name="cart-outline" size={18} color="#74B87E" />
+            <Ionicons name="cart-outline" size={18} color={theme.primaryLight} />
             <Text style={styles.sectionTitle}>Shopping List</Text>
           </View>
         </View>
@@ -98,7 +98,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
           <TextInput
             style={[styles.input, { flex: 2 }]}
             placeholder="Item to buy"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={shopTitle}
             onChangeText={setShopTitle}
             accessibilityLabel="Shopping item name"
@@ -106,7 +106,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
           <TextInput
             style={[styles.input, { flex: 1 }]}
             placeholder="Est. cost"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             keyboardType="decimal-pad"
             value={shopCost}
             onChangeText={setShopCost}
@@ -140,7 +140,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
                 <Ionicons
                   name={item.isCompleted ? 'checkbox' : 'square-outline'}
                   size={20}
-                  color={item.isCompleted ? '#74B87E' : theme.textSecondary}
+                  color={item.isCompleted ? theme.primaryLight : theme.textSecondary}
                 />
                 <Text
                   style={[styles.rowTitle, item.isCompleted && styles.strikethrough]}
@@ -163,15 +163,16 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleGroup}>
-            <Ionicons name="shield-checkmark-outline" size={18} color="#74B87E" />
+            <Ionicons name="shield-checkmark-outline" size={18} color={theme.primaryLight} />
             <Text style={styles.sectionTitle}>Warranties</Text>
           </View>
           <Pressable
             accessibilityRole="button"
+            hitSlop={6}
             style={styles.actionPill}
             onPress={() => setShowWarrantyForm(prev => !prev)}
           >
-            <Ionicons name={showWarrantyForm ? 'close' : 'add'} size={15} color="#74B87E" />
+            <Ionicons name={showWarrantyForm ? 'close' : 'add'} size={15} color={theme.primaryLight} />
             <Text style={styles.actionPillText}>
               {showWarrantyForm ? 'Cancel' : 'Add'}
             </Text>
@@ -183,7 +184,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Product name (e.g. Laptop, Fridge)"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={warrantyItem}
               onChangeText={setWarrantyItem}
               accessibilityLabel="Warranty item name"
@@ -191,7 +192,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <TextInput
               style={[styles.input, { marginTop: 8 }]}
               placeholder="Expires on (YYYY-MM-DD)"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={warrantyEndDate}
               onChangeText={setWarrantyEndDate}
               accessibilityLabel="Warranty expiration date"
@@ -230,11 +231,12 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
       <View style={styles.sectionWrap}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleGroup}>
-            <Ionicons name="journal-outline" size={18} color="#74B87E" />
+            <Ionicons name="journal-outline" size={18} color={theme.primaryLight} />
             <Text style={styles.sectionTitle}>Notes</Text>
           </View>
           <Pressable
             accessibilityRole="button"
+            hitSlop={6}
             style={styles.actionPill}
             onPress={() => {
               setEditingNoteId(null);
@@ -243,7 +245,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
               setShowNoteForm(prev => !prev);
             }}
           >
-            <Ionicons name={showNoteForm ? 'close' : 'add'} size={15} color="#74B87E" />
+            <Ionicons name={showNoteForm ? 'close' : 'add'} size={15} color={theme.primaryLight} />
             <Text style={styles.actionPillText}>
               {showNoteForm ? 'Cancel' : 'New Note'}
             </Text>
@@ -255,7 +257,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Title"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={noteTitle}
               onChangeText={setNoteTitle}
               accessibilityLabel="Note title"
@@ -263,7 +265,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <TextInput
               style={[styles.input, styles.noteContentInput]}
               placeholder="Write details..."
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               multiline
               value={noteContent}
               onChangeText={setNoteContent}
@@ -346,7 +348,7 @@ const styles = StyleSheet.create({
   actionPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   quickAddRow: {
     flexDirection: 'row',
@@ -372,7 +374,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 12,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -386,7 +388,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     minHeight: 44,
     borderRadius: 12,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },

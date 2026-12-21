@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -38,6 +38,7 @@ function AppContent() {
     addTransactionsBatch,
     addAccount,
     updateAccountBalance,
+    updateAccount,
     deleteAccount,
     archiveAccount,
     setCategoryBudget,
@@ -209,7 +210,7 @@ function AppContent() {
             hitSlop={6}
             onPress={() => handleOpenAdd('expense')}
           >
-            <Ionicons name="add" size={22} color="#74B87E" />
+            <Ionicons name="add" size={22} color={theme.primaryLight} />
           </ScalePressable>
         </View>
       </View>
@@ -230,6 +231,7 @@ function AppContent() {
             onOpenAddTransaction={handleOpenAdd}
             onOpenChat={() => setIsChatOpen(true)}
             onUpdateAccountBalance={updateAccountBalance}
+            onUpdateAccount={updateAccount}
             onAddAccount={addAccount}
             onDeleteAccount={deleteAccount}
             onArchiveAccount={archiveAccount}
@@ -465,7 +467,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarInitial: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 17,
     fontWeight: '800',
   },
@@ -481,6 +483,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginTop: 1,
+    fontVariant: ['tabular-nums'],
   },
   headerRight: {
     flexDirection: 'row',
@@ -491,6 +494,8 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     backgroundColor: theme.surface1,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -529,7 +534,7 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 20,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -539,7 +544,7 @@ const styles = StyleSheet.create({
     left: 8,
     top: 6,
     bottom: 6,
-    borderRadius: 20,
+    borderRadius: 22,
     backgroundColor: theme.primarySoft,
   },
   tabButtonActive: {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Keyboard,
@@ -27,6 +27,7 @@ import {
   calculateBudgetProgress,
   calculateMonthlySpending,
   formatCurrency,
+  getCurrencySymbol,
 } from '../domain/calculator';
 import {
   BudgetRuleConfig,
@@ -109,7 +110,7 @@ const AmountHero: React.FC<AmountHeroProps> = ({
   isActive = false,
   onPress,
 }) => {
-  const currencySymbol = currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `;
+  const currencySymbol = getCurrencySymbol(currency);
   const numeric = parseFloat(value || '0');
   const hasValue = !isNaN(numeric) && numeric > 0;
 
@@ -539,7 +540,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setCatClassificationModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="options-outline" size={14} color="#7DD3FC" />
+                <Ionicons name="options-outline" size={14} color={theme.info} />
                 <Text style={styles.categoryClassifyBtnText}>Classify</Text>
               </Pressable>
             </View>
@@ -662,7 +663,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                       <Text
                         style={[
                           styles.pillarStatusTag,
-                          pillar.isBad ? { color: '#FCA5A5' } : { color: '#86EFAC' },
+                          pillar.isBad ? { color: theme.dangerText } : { color: '#86EFAC' },
                         ]}
                       >
                         {pillar.statusText}
@@ -673,7 +674,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
               </View>
 
               <View style={styles.ruleAdviceBox}>
-                <Ionicons name="information-circle-outline" size={16} color="#7DD3FC" />
+                <Ionicons name="information-circle-outline" size={16} color={theme.info} />
                 <Text style={styles.ruleAdviceText}>
                   {breakdown503020.needs.status === 'over'
                     ? 'Needs exceed 50%. Try a temporary 70/20/10 split until fixed costs ease.'
@@ -691,7 +692,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="pie-chart-outline" size={18} color="#74B87E" />
+                <Ionicons name="pie-chart-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>Category Budgets</Text>
               </View>
               <Pressable
@@ -700,7 +701,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setBudgetModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="add" size={16} color="#74B87E" />
+                <Ionicons name="add" size={16} color={theme.primaryLight} />
                 <Text style={styles.addSectionBtnText}>Set Budget</Text>
               </Pressable>
             </View>
@@ -770,7 +771,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                     </View>
 
                     <View style={styles.cardFooterRow}>
-                      <Text style={[styles.percentLabel, isOver && { color: '#FCA5A5' }]}>
+                      <Text style={[styles.percentLabel, isOver && { color: theme.dangerText }]}>
                         {percent}% utilized
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -788,10 +789,10 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Delete budget"
-                          style={[styles.cardEditAction, { backgroundColor: '#3A181A' }]}
+                          style={[styles.cardEditAction, { backgroundColor: theme.dangerSurface }]}
                           onPress={() => onDeleteBudget?.(budget.categoryId)}
                         >
-                          <Ionicons name="trash-outline" size={14} color="#FCA5A5" />
+                          <Ionicons name="trash-outline" size={14} color={theme.dangerText} />
                         </Pressable>
                       </View>
                     </View>
@@ -807,7 +808,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="flag-outline" size={18} color="#74B87E" />
+                <Ionicons name="flag-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>Savings Goals</Text>
               </View>
               <Pressable
@@ -816,7 +817,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setGoalModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="add" size={16} color="#74B87E" />
+                <Ionicons name="add" size={16} color={theme.primaryLight} />
                 <Text style={styles.addSectionBtnText}>New Goal</Text>
               </Pressable>
             </View>
@@ -890,7 +891,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                           style={styles.contributeButton}
                           onPress={() => openGoalSheet(goal, 'deposit')}
                         >
-                          <Ionicons name="arrow-down-circle-outline" size={14} color="#74B87E" />
+                          <Ionicons name="arrow-down-circle-outline" size={14} color={theme.primaryLight} />
                           <Text style={styles.contributeButtonText}>Deposit</Text>
                         </Pressable>
 
@@ -918,7 +919,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="repeat-outline" size={18} color="#74B87E" />
+                <Ionicons name="repeat-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>Recurring Bills</Text>
               </View>
               <Pressable
@@ -927,7 +928,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setRecModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="add" size={16} color="#74B87E" />
+                <Ionicons name="add" size={16} color={theme.primaryLight} />
                 <Text style={styles.addSectionBtnText}>Add Bill</Text>
               </Pressable>
             </View>
@@ -955,13 +956,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <View
                           style={[
                             styles.iconBox,
-                            { backgroundColor: isExpense ? '#3A181A' : theme.primarySoft },
+                            { backgroundColor: isExpense ? theme.dangerSurface : theme.primarySoft },
                           ]}
                         >
                           <Ionicons
                             name={isExpense ? 'arrow-up-outline' : 'arrow-down-outline'}
                             size={16}
-                            color={isExpense ? '#FCA5A5' : '#74B87E'}
+                            color={isExpense ? theme.dangerText : theme.primaryLight}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -976,7 +977,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <Text
                           style={[
                             styles.cardAmountHighlight,
-                            { color: isExpense ? theme.danger : '#74B87E' },
+                            { color: isExpense ? theme.danger : theme.primaryLight },
                           ]}
                         >
                           {isExpense ? '-' : '+'}
@@ -1000,10 +1001,10 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel="Delete recurring bill"
-                            style={[styles.statusTogglePill, { backgroundColor: '#3A181A' }]}
+                            style={[styles.statusTogglePill, { backgroundColor: theme.dangerSurface }]}
                             onPress={() => onDeleteRecurring?.(rec.id)}
                           >
-                            <Ionicons name="trash-outline" size={13} color="#FCA5A5" />
+                            <Ionicons name="trash-outline" size={13} color={theme.dangerText} />
                           </Pressable>
                         </View>
                       </View>
@@ -1020,7 +1021,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="card-outline" size={18} color="#74B87E" />
+                <Ionicons name="card-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>Installments</Text>
               </View>
               <Pressable
@@ -1029,7 +1030,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setInstModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="add" size={16} color="#74B87E" />
+                <Ionicons name="add" size={16} color={theme.primaryLight} />
                 <Text style={styles.addSectionBtnText}>Add Plan</Text>
               </Pressable>
             </View>
@@ -1059,7 +1060,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                     <View style={styles.cardHeaderRow}>
                       <View style={styles.catTitleGroup}>
                         <View style={[styles.iconBox, { backgroundColor: '#152A38' }]}>
-                          <Ionicons name="card-outline" size={16} color="#7DD3FC" />
+                          <Ionicons name="card-outline" size={16} color={theme.info} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.cardTitleText}>{inst.name}</Text>
@@ -1099,17 +1100,17 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                             style={styles.contributeButton}
                             onPress={() => onIncrementInstallment?.(inst.id)}
                           >
-                            <Ionicons name="checkmark-circle-outline" size={14} color="#74B87E" />
+                            <Ionicons name="checkmark-circle-outline" size={14} color={theme.primaryLight} />
                             <Text style={styles.contributeButtonText}>+1 Term</Text>
                           </Pressable>
                         )}
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Delete installment"
-                          style={[styles.cardEditAction, { backgroundColor: '#3A181A' }]}
+                          style={[styles.cardEditAction, { backgroundColor: theme.dangerSurface }]}
                           onPress={() => onDeleteInstallment?.(inst.id)}
                         >
-                          <Ionicons name="trash-outline" size={14} color="#FCA5A5" />
+                          <Ionicons name="trash-outline" size={14} color={theme.dangerText} />
                         </Pressable>
                       </View>
                     </View>
@@ -1125,7 +1126,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="swap-horizontal-outline" size={18} color="#74B87E" />
+                <Ionicons name="swap-horizontal-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>Debts & Receivables</Text>
               </View>
               <Pressable
@@ -1134,7 +1135,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                 onPress={() => setDebtModalOpen(true)}
                 hitSlop={8}
               >
-                <Ionicons name="add" size={16} color="#74B87E" />
+                <Ionicons name="add" size={16} color={theme.primaryLight} />
                 <Text style={styles.addSectionBtnText}>Add Entry</Text>
               </Pressable>
             </View>
@@ -1163,13 +1164,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <View
                           style={[
                             styles.iconBox,
-                            { backgroundColor: isDebt ? '#3A181A' : '#152A38' },
+                            { backgroundColor: isDebt ? theme.dangerSurface : '#152A38' },
                           ]}
                         >
                           <Ionicons
                             name={isDebt ? 'arrow-down-circle-outline' : 'arrow-up-circle-outline'}
                             size={16}
-                            color={isDebt ? '#FCA5A5' : '#7DD3FC'}
+                            color={isDebt ? theme.dangerText : theme.info}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
@@ -1187,7 +1188,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <Text
                           style={[
                             styles.cardAmountHighlight,
-                            { color: isDebt ? theme.danger : '#7DD3FC' },
+                            { color: isDebt ? theme.danger : theme.info },
                           ]}
                         >
                           {formatCurrency(debt.amount, currency)}
@@ -1210,10 +1211,10 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel="Delete debt entry"
-                            style={[styles.statusTogglePill, { backgroundColor: '#3A181A' }]}
+                            style={[styles.statusTogglePill, { backgroundColor: theme.dangerSurface }]}
                             onPress={() => onDeleteDebt?.(debt.id)}
                           >
-                            <Ionicons name="trash-outline" size={13} color="#FCA5A5" />
+                            <Ionicons name="trash-outline" size={13} color={theme.dangerText} />
                           </Pressable>
                         </View>
                       </View>
@@ -1244,7 +1245,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.sectionTitleGroup}>
-                <Ionicons name="calculator-outline" size={18} color="#74B87E" />
+                <Ionicons name="calculator-outline" size={18} color={theme.primaryLight} />
                 <Text style={styles.sectionTitle}>BIR 2026 Tax Estimator</Text>
               </View>
             </View>
@@ -1281,7 +1282,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                   </Text>
                 </View>
                 <View style={styles.taxCalcBadge}>
-                  <Ionicons name="keypad-outline" size={16} color="#74B87E" />
+                  <Ionicons name="keypad-outline" size={16} color={theme.primaryLight} />
                   <Text style={styles.taxCalcBadgeText}>Edit</Text>
                 </View>
               </Pressable>
@@ -1385,7 +1386,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
               style={styles.headerDeleteCircle}
               onPress={handleDeleteGoalConfirm}
             >
-              <Ionicons name="trash-outline" size={18} color="#FCA5A5" />
+              <Ionicons name="trash-outline" size={18} color={theme.dangerText} />
             </Pressable>
           ) : undefined
         }
@@ -1481,7 +1482,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
               value={editGoalName}
               onChangeText={setEditGoalName}
               placeholder="Goal Title"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               onFocus={() => setIsEditGoalKeypadOpen(false)}
             />
           </ScrollView>
@@ -1681,7 +1682,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={[styles.formInput, { marginBottom: 14 }]}
             placeholder="e.g. Emergency Fund, Japan Trip"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={goalName}
             onChangeText={setGoalName}
             onFocus={() => setIsNewGoalKeypadOpen(false)}
@@ -1691,7 +1692,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={styles.formInput}
             placeholder="YYYY-MM-DD"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={goalTargetDate}
             onChangeText={setGoalTargetDate}
             onFocus={() => setIsNewGoalKeypadOpen(false)}
@@ -1779,7 +1780,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={[styles.formInput, { marginBottom: 14 }]}
             placeholder="e.g. Juan, Maya Loan"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={debtName}
             onChangeText={setDebtName}
             onFocus={() => setIsDebtKeypadOpen(false)}
@@ -1789,7 +1790,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={styles.formInput}
             placeholder="YYYY-MM-DD"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={debtDueDate}
             onChangeText={setDebtDueDate}
             onFocus={() => setIsDebtKeypadOpen(false)}
@@ -1876,7 +1877,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={[styles.formInput, { marginBottom: 14 }]}
             placeholder="e.g. Fiber Wifi, Rent, Netflix"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={recName}
             onChangeText={setRecName}
             onFocus={() => setIsRecKeypadOpen(false)}
@@ -1959,7 +1960,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           <TextInput
             style={[styles.formInput, { marginBottom: 14 }]}
             placeholder="e.g. MacBook Pro, Phone"
-            placeholderTextColor="#7C8E88"
+            placeholderTextColor={theme.placeholder}
             value={instName}
             onChangeText={setInstName}
             onFocus={() => setIsInstKeypadOpen(false)}
@@ -2105,7 +2106,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface1,
   },
   filterChipActive: {
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
   },
   filterChipText: {
     fontSize: 13,
@@ -2156,7 +2157,7 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   heroProgressBarBg: {
     height: 8,
@@ -2229,7 +2230,7 @@ const styles = StyleSheet.create({
   addSectionBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   compactEmptyText: {
     fontSize: 13,
@@ -2353,7 +2354,7 @@ const styles = StyleSheet.create({
   contributeButtonText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   statusTogglePill: {
     minHeight: 38,
@@ -2370,7 +2371,7 @@ const styles = StyleSheet.create({
   statusToggleText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   strikethrough: {
     textDecorationLine: 'line-through',
@@ -2389,7 +2390,7 @@ const styles = StyleSheet.create({
   categoryClassifyBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#7DD3FC',
+    color: theme.info,
   },
   ruleSummaryCard: {
     backgroundColor: theme.surface1,
@@ -2429,7 +2430,7 @@ const styles = StyleSheet.create({
   ruleBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#7DD3FC',
+    color: theme.info,
   },
   ruleSplitBar: {
     flexDirection: 'row',
@@ -2534,7 +2535,7 @@ const styles = StyleSheet.create({
   taxBannerAmount: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#74B87E',
+    color: theme.primaryLight,
     marginVertical: 4,
     fontVariant: ['tabular-nums'],
   },
@@ -2577,7 +2578,7 @@ const styles = StyleSheet.create({
   taxCalcBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   taxFormulaBox: {
     marginTop: 14,
@@ -2613,7 +2614,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#3A181A',
+    backgroundColor: theme.dangerSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2640,7 +2641,7 @@ const styles = StyleSheet.create({
   },
   amountHeroHint: {
     fontSize: 12,
-    color: '#7C8E88',
+    color: theme.placeholder,
     fontWeight: '500',
   },
   amountHeroRow: {
@@ -2651,7 +2652,7 @@ const styles = StyleSheet.create({
   amountHeroCurrency: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
     marginRight: 6,
   },
   amountHeroValue: {
@@ -2669,7 +2670,7 @@ const styles = StyleSheet.create({
     width: 2.5,
     height: 30,
     borderRadius: 1.5,
-    backgroundColor: '#74B87E',
+    backgroundColor: theme.primaryLight,
     marginLeft: 5,
   },
   fieldLabel: {
@@ -2759,7 +2760,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   switcherBtnActive: {
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
   },
   switcherBtnText: {
     fontSize: 13,
@@ -2825,7 +2826,7 @@ const styles = StyleSheet.create({
   primaryActionBtn: {
     height: 50,
     borderRadius: 14,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2849,7 +2850,7 @@ const styles = StyleSheet.create({
   instSummaryAmount: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   classifyRow: {
     flexDirection: 'row',

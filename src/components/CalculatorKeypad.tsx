@@ -1,8 +1,9 @@
-import React, { useReducer, useEffect, useRef } from 'react';
+﻿import React, { useReducer, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable } from './ScalePressable';
 import { theme } from '../theme/colors';
+import { getCurrencySymbol } from '../domain/calculator';
 import {
   CALCULATOR_INITIAL_STATE,
   calculatorReducer,
@@ -95,7 +96,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
     onApply?.(num, finalCurrent);
   };
 
-  const currencySymbol = currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `;
+  const currencySymbol = getCurrencySymbol(currency);
   const formattedDisplay = formatNumberWithCommas(state.current);
 
   const rows = [
@@ -283,6 +284,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.textMuted,
     minHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   resultRow: {
     flexDirection: 'row',
@@ -300,6 +302,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: theme.text,
     letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
   },
   grid: {
     gap: 8,
@@ -333,6 +336,7 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '600',
     color: theme.text,
+    fontVariant: ['tabular-nums'],
   },
   keyTextCompact: {
     fontSize: 17,
@@ -344,7 +348,7 @@ const styles = StyleSheet.create({
   keyOpText: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#74B87E',
+    color: theme.primaryLight,
   },
   keyClear: {
     backgroundColor: theme.dangerSoft,
@@ -356,7 +360,7 @@ const styles = StyleSheet.create({
     color: theme.danger,
   },
   keyEquals: {
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     borderColor: 'transparent',
   },
   keyEqualsText: {
@@ -368,7 +372,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     height: 50,
     borderRadius: 14,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },

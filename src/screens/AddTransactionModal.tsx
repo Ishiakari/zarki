@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Keyboard,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { ScalePressable } from '../components/ScalePressable';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
+import { getCurrencySymbol } from '../domain/calculator';
 import {
   formatRelativeDateLabel,
   getLocalDateString,
@@ -47,8 +48,8 @@ const TYPE_META: Record<
 > = {
   expense: {
     label: 'Expense',
-    activeBg: '#3A181A',
-    activeText: '#FCA5A5',
+    activeBg: theme.dangerSurface,
+    activeText: theme.dangerText,
     accent: theme.danger,
   },
   income: {
@@ -60,7 +61,7 @@ const TYPE_META: Record<
   transfer: {
     label: 'Transfer',
     activeBg: '#152A38',
-    activeText: '#7DD3FC',
+    activeText: theme.info,
     accent: '#38BDF8',
   },
 };
@@ -191,7 +192,7 @@ const CustomCategoryPanel: React.FC<CustomCategoryPanelProps> = ({
     <TextInput
       style={[styles.newCatInput, nameError && styles.newCatInputError]}
       placeholder="Category name"
-      placeholderTextColor="#7C8E88"
+      placeholderTextColor={theme.placeholder}
       value={name}
       onChangeText={val => {
         onChangeName(val);
@@ -522,7 +523,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       ? Math.max(insets.bottom, 16)
       : Math.max(insets.bottom, 20);
 
-  const currencySymbol = currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : `${currency} `;
+  const currencySymbol = getCurrencySymbol(currency);
   const parsedAmount = parseFloat(amountStr || '0');
   const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
   const activeTypeMeta = TYPE_META[type];
@@ -565,7 +566,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               onPress={handleConfirmDelete}
               style={styles.deleteHeaderBtn}
             >
-              <Ionicons name="trash-outline" size={18} color="#FCA5A5" />
+              <Ionicons name="trash-outline" size={18} color={theme.dangerText} />
             </ScalePressable>
           ) : (
             <View style={styles.headerSpacer} />
@@ -678,7 +679,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                     setIsCreatingCategory(prev => !prev);
                   }}
                 >
-                  <Ionicons name="add" size={15} color="#74B87E" />
+                  <Ionicons name="add" size={15} color={theme.primaryLight} />
                   <Text style={styles.newCatTriggerText}>New</Text>
                 </Pressable>
               </View>
@@ -772,7 +773,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
             <TextInput
               style={styles.noteInput}
               placeholder="Add a note"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={note}
               onChangeText={setNote}
               returnKeyType="done"
@@ -908,7 +909,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#3A181A',
+    backgroundColor: theme.dangerSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -953,7 +954,7 @@ const styles = StyleSheet.create({
   amountHintText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#7C8E88',
+    color: theme.placeholder,
   },
   amountNumberRow: {
     flexDirection: 'row',
@@ -989,7 +990,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   errorText: {
-    color: '#FCA5A5',
+    color: theme.dangerText,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -1073,7 +1074,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   newCatTriggerText: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1104,7 +1105,7 @@ const styles = StyleSheet.create({
     borderColor: theme.danger,
   },
   newCatErrorText: {
-    color: '#FCA5A5',
+    color: theme.dangerText,
     fontSize: 12,
     fontWeight: '600',
     marginTop: -8,
@@ -1199,7 +1200,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   newCatSaveBtn: {
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     borderRadius: 12,
     minHeight: 44,
     paddingHorizontal: 16,
@@ -1261,7 +1262,7 @@ const styles = StyleSheet.create({
     marginRight: 2,
   },
   todayPillText: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1301,7 +1302,7 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     flex: 1,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     borderRadius: 14,
     height: 50,
     alignItems: 'center',

@@ -151,6 +151,13 @@ export function useFinanceStore() {
     }));
   }, [updateStateAndPersist]);
 
+  const updateAccount = useCallback((accountId: string, data: Partial<Account>) => {
+    updateStateAndPersist(prev => ({
+      ...prev,
+      accounts: prev.accounts.map(a => (a.id === accountId ? { ...a, ...data } : a)),
+    }));
+  }, [updateStateAndPersist]);
+
   const deleteAccount = useCallback((accountId: string) => {
     updateStateAndPersist(prev => ({
       ...prev,
@@ -476,6 +483,7 @@ export function useFinanceStore() {
     addTransactionsBatch,
     addAccount,
     updateAccountBalance,
+    updateAccount,
     deleteAccount,
     archiveAccount,
     setCategoryBudget,

@@ -76,6 +76,16 @@ export function calculateBudgetProgress(
   return { spent, limit: budget.amount, remaining, percent };
 }
 
+export function getCurrencySymbol(currency = 'PHP'): string {
+  if (currency === 'PHP') return '₱';
+  if (currency === 'USD') return '$';
+  return `${currency} `;
+}
+
+export function formatMaskedCurrency(currency = 'PHP'): string {
+  return `${getCurrencySymbol(currency)} • • • •`;
+}
+
 export function formatCurrency(amount: number, currency = 'PHP'): string {
   try {
     const locale = currency === 'PHP' ? 'en-PH' : 'en-US';

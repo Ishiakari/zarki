@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -183,9 +183,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     if (item.kind === 'header') {
       const netColor =
         item.netAmount > 0
-          ? '#74B87E'
+          ? theme.primaryLight
           : item.netAmount < 0
-            ? '#FCA5A5'
+            ? theme.dangerText
             : theme.textSecondary;
       const netPrefix = item.netAmount > 0 ? '+' : '';
       return (
@@ -266,8 +266,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           style={[
             styles.txAmount,
             isExpense && { color: theme.danger },
-            isIncome && { color: '#74B87E' },
-            tx.type === 'transfer' && { color: '#7DD3FC' },
+            isIncome && { color: theme.primaryLight },
+            tx.type === 'transfer' && { color: theme.info },
           ]}
         >
           {isExpense ? `-${formatCurrency(tx.amount, currency)}` : ''}
@@ -292,7 +292,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             <TextInput
               style={styles.searchInput}
               placeholder="Search notes, category, or account"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={searchQuery}
               onChangeText={setSearchQuery}
               returnKeyType="search"
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   resetFiltersText: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 14,
     fontWeight: '700',
   },

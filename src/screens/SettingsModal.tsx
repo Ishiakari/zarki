@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -107,7 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <TextInput
               style={styles.input}
               placeholder="Your name"
-              placeholderTextColor="#7C8E88"
+              placeholderTextColor={theme.placeholder}
               value={nameInput}
               onChangeText={val => {
                 setNameInput(val);
@@ -197,7 +197,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onPress={handleExportBackup}
             >
               <View style={styles.actionLeft}>
-                <Ionicons name="share-outline" size={20} color="#74B87E" />
+                <Ionicons name="share-outline" size={20} color={theme.primaryLight} />
                 <Text style={styles.rowTitle}>Export JSON Backup</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
@@ -212,7 +212,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onPress={handleConfirmReset}
             >
               <View style={styles.actionLeft}>
-                <Ionicons name="trash-outline" size={20} color="#FCA5A5" />
+                <Ionicons name="trash-outline" size={20} color={theme.dangerText} />
                 <Text style={styles.dangerTitle}>Reset All Data</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#43794B',
+    backgroundColor: theme.primaryPressed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   dangerTitle: {
-    color: '#FCA5A5',
+    color: theme.dangerText,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unarchiveBtnText: {
-    color: '#74B87E',
+    color: theme.primaryLight,
     fontSize: 13,
     fontWeight: '700',
   },
