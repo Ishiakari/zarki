@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ScalePressable } from './ScalePressable';
 import { FinanceNote, ShoppingItem, WarrantyItem } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { getLocalDateString } from '../domain/dateUtils';
@@ -112,14 +113,15 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             onChangeText={setShopCost}
             accessibilityLabel="Estimated cost"
           />
-          <Pressable
+          <ScalePressable
+            pressScale={0.92}
             accessibilityRole="button"
             accessibilityLabel="Add shopping item"
-            style={({ pressed }) => [styles.addIconBtn, pressed && { opacity: 0.85 }]}
+            style={styles.addIconBtn}
             onPress={handleAddShop}
           >
             <Ionicons name="add" size={20} color="#FFFFFF" />
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {shoppingList.length === 0 ? (
@@ -166,7 +168,8 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <Ionicons name="shield-checkmark-outline" size={18} color={theme.primaryLight} />
             <Text style={styles.sectionTitle}>Warranties</Text>
           </View>
-          <Pressable
+          <ScalePressable
+            pressScale={0.94}
             accessibilityRole="button"
             hitSlop={6}
             style={styles.actionPill}
@@ -176,7 +179,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <Text style={styles.actionPillText}>
               {showWarrantyForm ? 'Cancel' : 'Add'}
             </Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {showWarrantyForm && (
@@ -197,13 +200,14 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
               onChangeText={setWarrantyEndDate}
               accessibilityLabel="Warranty expiration date"
             />
-            <Pressable
+            <ScalePressable
+              pressScale={0.97}
               accessibilityRole="button"
               style={styles.saveInlineBtn}
               onPress={handleAddWarrantySubmit}
             >
               <Text style={styles.saveInlineBtnText}>Save Warranty</Text>
-            </Pressable>
+            </ScalePressable>
           </View>
         )}
 
@@ -234,7 +238,8 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <Ionicons name="journal-outline" size={18} color={theme.primaryLight} />
             <Text style={styles.sectionTitle}>Notes</Text>
           </View>
-          <Pressable
+          <ScalePressable
+            pressScale={0.94}
             accessibilityRole="button"
             hitSlop={6}
             style={styles.actionPill}
@@ -249,7 +254,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
             <Text style={styles.actionPillText}>
               {showNoteForm ? 'Cancel' : 'New Note'}
             </Text>
-          </Pressable>
+          </ScalePressable>
         </View>
 
         {showNoteForm && (

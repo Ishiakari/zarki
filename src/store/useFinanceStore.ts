@@ -236,15 +236,9 @@ export function useFinanceStore() {
       let updatedAccounts = prev.accounts;
       let newTransactions = prev.transactions;
 
-      // If a funding account was selected, adjust its balance and record a ledger entry
+      // If a funding account was selected, adjust its balance (respecting liability sign) and record a ledger entry
       if (fromAccountId) {
-        updatedAccounts = prev.accounts.map(acc => {
-          if (acc.id === fromAccountId) {
-            return { ...acc, balance: acc.balance - amount };
-          }
-          return acc;
-        });
-
+        const txType: Transaction['type'] = amount >= 0 ? 'expense' : 'income';
         const txTitle = amount >= 0
           ? `Deposit to Goal: ${targetGoal.name}`
           : `Withdraw from Goal: ${targetGoal.name}`;
@@ -252,13 +246,14 @@ export function useFinanceStore() {
         const newTx: Transaction = {
           id: `tx_${Date.now()}`,
           amount: Math.abs(amount),
-          type: amount >= 0 ? 'expense' : 'income',
+          type: txType,
           accountId: fromAccountId,
           categoryId: 'goal-transfer',
           date: getLocalDateString(),
           createdAt: new Date().toISOString(),
           note: txTitle,
         };
+        updatedAccounts = applyTransactionToAccounts(prev.accounts, newTx, 1);
         newTransactions = [newTx, ...prev.transactions];
       }
 
@@ -331,6 +326,42 @@ export function useFinanceStore() {
     }));
   }, [updateStateAndPersist]);
 
+  const logRecurringNow = useCallback((recId: string) => {
+    updateStateAndPersist(prev => {
+      const rec = prev.recurring.find(r => r.id === recId);
+      if (!rec) return prev;
+
+      const todayStr = getLocalDateString();
+      const newTx: Transaction = {
+        id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        type: rec.type,
+        amount: rec.amount,
+        accountId: rec.accountId,
+        categoryId: rec.categoryId,
+        date: todayStr,
+        note: rec.note || rec.name,
+        createdAt: new Date().toISOString(),
+      };
+
+      const baseDate = new Date(`${rec.nextDueDate || todayStr}T00:00:00`);
+      if (!isNaN(baseDate.getTime())) {
+        if (rec.frequency === 'daily') baseDate.setDate(baseDate.getDate() + 1);
+        else if (rec.frequency === 'weekly') baseDate.setDate(baseDate.getDate() + 7);
+        else if (rec.frequency === 'biweekly') baseDate.setDate(baseDate.getDate() + 14);
+        else if (rec.frequency === 'monthly') baseDate.setMonth(baseDate.getMonth() + 1);
+        else if (rec.frequency === 'yearly') baseDate.setFullYear(baseDate.getFullYear() + 1);
+      }
+      const nextDueDate = !isNaN(baseDate.getTime()) ? getLocalDateString(baseDate) : todayStr;
+
+      return {
+        ...prev,
+        accounts: applyTransactionToAccounts(prev.accounts, newTx, 1),
+        transactions: [newTx, ...prev.transactions],
+        recurring: prev.recurring.map(r => (r.id === recId ? { ...r, nextDueDate } : r)),
+      };
+    });
+  }, [updateStateAndPersist]);
+
   // 7. Installments (Tarsi Pro)
   const addInstallment = useCallback((itemData: Omit<InstallmentPlan, 'id'>) => {
     const newInst: InstallmentPlan = {
@@ -344,12 +375,41 @@ export function useFinanceStore() {
   }, [updateStateAndPersist]);
 
   const incrementInstallmentTerm = useCallback((installmentId: string) => {
-    updateStateAndPersist(prev => ({
-      ...prev,
-      installments: (prev.installments || []).map(inst =>
-        inst.id === installmentId ? { ...inst, paidTerms: Math.min(inst.totalTerms, inst.paidTerms + 1) } : inst
-      ),
-    }));
+    updateStateAndPersist(prev => {
+      const target = (prev.installments || []).find(inst => inst.id === installmentId);
+      if (!target || target.paidTerms >= target.totalTerms) return prev;
+
+      const nextPaid = target.paidTerms + 1;
+      const updatedInstallments = (prev.installments || []).map(inst =>
+        inst.id === installmentId ? { ...inst, paidTerms: nextPaid } : inst
+      );
+
+      const fundingAccount = target.accountId
+        ? prev.accounts.find(a => a.id === target.accountId && !a.archivedAt)
+        : undefined;
+
+      if (!fundingAccount) {
+        return { ...prev, installments: updatedInstallments };
+      }
+
+      const newTx: Transaction = {
+        id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        type: 'expense',
+        amount: target.monthlyAmount,
+        accountId: fundingAccount.id,
+        categoryId: prev.categories.find(c => c.kind === 'expense')?.id || 'cat_bills',
+        date: getLocalDateString(),
+        note: `${target.name} (${nextPaid}/${target.totalTerms})`,
+        createdAt: new Date().toISOString(),
+      };
+
+      return {
+        ...prev,
+        installments: updatedInstallments,
+        accounts: applyTransactionToAccounts(prev.accounts, newTx, 1),
+        transactions: [newTx, ...prev.transactions],
+      };
+    });
   }, [updateStateAndPersist]);
 
   const deleteInstallment = useCallback((installmentId: string) => {
@@ -474,6 +534,29 @@ export function useFinanceStore() {
     setState(INITIAL_STATE);
   }, []);
 
+  const importFinanceData = useCallback(
+    (imported: Partial<FinanceState>) => {
+      const merged: FinanceState = {
+        ...INITIAL_STATE,
+        ...imported,
+        budgetRuleConfig: imported.budgetRuleConfig || INITIAL_STATE.budgetRuleConfig,
+        accounts: Array.isArray(imported.accounts) ? imported.accounts : INITIAL_STATE.accounts,
+        transactions: Array.isArray(imported.transactions) ? imported.transactions : [],
+        categories: Array.isArray(imported.categories) ? imported.categories : INITIAL_STATE.categories,
+        budgets: Array.isArray(imported.budgets) ? imported.budgets : INITIAL_STATE.budgets,
+        goals: Array.isArray(imported.goals) ? imported.goals : [],
+        debts: Array.isArray(imported.debts) ? imported.debts : [],
+        recurring: Array.isArray(imported.recurring) ? imported.recurring : [],
+        installments: Array.isArray(imported.installments) ? imported.installments : [],
+        shoppingList: Array.isArray(imported.shoppingList) ? imported.shoppingList : [],
+        warranties: Array.isArray(imported.warranties) ? imported.warranties : [],
+        notes: Array.isArray(imported.notes) ? imported.notes : [],
+      };
+      updateStateAndPersist(() => merged);
+    },
+    [updateStateAndPersist]
+  );
+
   return {
     state,
     isLoaded,
@@ -498,6 +581,7 @@ export function useFinanceStore() {
     addRecurring,
     deleteRecurring,
     toggleRecurringActive,
+    logRecurringNow,
     addInstallment,
     incrementInstallmentTerm,
     deleteInstallment,
@@ -510,6 +594,7 @@ export function useFinanceStore() {
     updateCategoryClassification,
     updateBudgetRuleConfig,
     updateProfile,
+    importFinanceData,
     resetAllData,
   };
 }

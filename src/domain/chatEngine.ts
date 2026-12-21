@@ -287,8 +287,23 @@ export function splitChatTransactionSegments(text: string): string[] {
  * Supports patterns like "150", "₱250.50", "php 500", "1.5k", "25k".
  */
 export function extractAmount(text: string): { amount: number; raw: string } | null {
+  // Ignore ordinals (e.g. "2nd", "13th") and store names like "7-Eleven"
+  const sanitized = text
+    .replace(/\b7[\s-]?eleven\b/gi, ' ')
+    .replace(/\b\d+(?:st|nd|rd|th)\b/gi, ' ');
+
+  // First prefer explicit currency-prefixed amounts (e.g. ₱150, $20, PHP 1,200)
+  const currencyMatch = sanitized.match(/(?:₱|\$|php\s*)(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)/i);
+  if (currencyMatch) {
+    const clean = currencyMatch[1].replace(/,/g, '');
+    const val = parseFloat(clean);
+    if (!isNaN(val) && val > 0) {
+      return { amount: val, raw: currencyMatch[0] };
+    }
+  }
+
   // Check for 'k' notation (e.g. 1.5k, 25k)
-  const kMatch = text.match(/(?:₱|\$|php\s*)?(\d+(?:\.\d+)?)\s*k\b/i);
+  const kMatch = sanitized.match(/\b(\d+(?:\.\d+)?)\s*k\b/i);
   if (kMatch) {
     const val = parseFloat(kMatch[1]) * 1000;
     if (!isNaN(val) && val > 0) {
@@ -297,7 +312,7 @@ export function extractAmount(text: string): { amount: number; raw: string } | n
   }
 
   // Check for standard numbers
-  const numMatch = text.match(/(?:₱|\$|php\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)/i);
+  const numMatch = sanitized.match(/\b(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\b/);
   if (numMatch) {
     const clean = numMatch[1].replace(/,/g, '');
     const val = parseFloat(clean);
@@ -366,7 +381,7 @@ export function inferExpenseCategory(text: string, categories: Category[]): Cate
   };
 
   for (const [catId, keywords] of Object.entries(keywordMap)) {
-    if (keywords.some(k => lower.includes(k))) {
+    if (keywords.some(k => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower))) {
       const match = expenseCategories.find(c => c.id === catId);
       if (match) return match;
     }
@@ -608,7 +623,9 @@ export function buildExactBalanceReply(state: FinanceState, input: string): Chat
   }
 
   // Overall account summary
-  const debitAccounts = state.accounts.filter(a => !isLiabilityAccount(a.type) && !a.archivedAt);
+  const debitAccounts = state.accounts.filter(
+    a => !isLiabilityAccount(a.type) && a.includeInNetBalance && !a.archivedAt
+  );
   if (debitAccounts.length === 0) {
     return {
       kind: 'answer',
@@ -636,16 +653,16 @@ export function buildExactAccountSummaryReply(state: FinanceState, input: string
   const isSummary = /\b(?:what accounts|which accounts|show accounts|list accounts|all accounts|account balances)\b/i.test(lower);
   if (!isSummary) return null;
 
-  if (state.accounts.length === 0) {
+  const activeAccounts = state.accounts.filter(a => !a.archivedAt);
+  if (activeAccounts.length === 0) {
     return {
       kind: 'answer',
-      message: 'You have no accounts tracked yet. Add an account in Wallet first.',
+      message: 'You have no active accounts tracked yet. Add an account in Wallet first.',
       quickReplies: ['Help', 'Budget status'],
     };
   }
 
-  const list = state.accounts
-    .filter(a => !a.archivedAt)
+  const list = activeAccounts
     .map(a => {
       if (a.type === 'credit') {
         const debt = Math.max(0, a.balance);
@@ -661,7 +678,7 @@ export function buildExactAccountSummaryReply(state: FinanceState, input: string
 
   return {
     kind: 'answer',
-    message: `You have ${state.accounts.length} tracked account(s):\n\n${list}`,
+    message: `You have ${activeAccounts.length} tracked account(s):\n\n${list}`,
     quickReplies: ['What is my balance?', 'Spent this month?', 'Budget status'],
   };
 }
@@ -878,16 +895,24 @@ export function parseSingleTransactionDraft(
   const account = findMentionedAccount(lower, state.accounts) || inheritedAccount || state.accounts.find(a => !isLiabilityAccount(a.type)) || state.accounts[0];
   if (!account) return null;
 
-  // 1. Transfer intent
+  // 1. Transfer intent (explicitly parse "from <source> to <dest>" when present)
   const isTransfer = /\b(?:transfer|lipat|move|send|sent)\b/i.test(lower);
   if (isTransfer) {
-    const toAcc = state.accounts.find(a => a.id !== account.id) || account;
+    const activeAccounts = state.accounts.filter(a => !a.archivedAt);
+    const fromMatch = lower.match(/\bfrom\s+(.+?)(?=\s+\bto\b|$)/i);
+    const toMatch = lower.match(/\bto\s+(.+?)(?=\s+\bfrom\b|$)/i);
+    const fromAcc = (fromMatch ? findMentionedAccount(fromMatch[1], activeAccounts) : null) || account;
+    const toAcc =
+      (toMatch ? findMentionedAccount(toMatch[1], activeAccounts.filter(a => a.id !== fromAcc.id)) : null) ||
+      activeAccounts.find(a => a.id !== fromAcc.id) ||
+      fromAcc;
+
     return {
       id: `draft_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'transfer',
       amount,
-      accountId: account.id,
-      accountName: account.name,
+      accountId: fromAcc.id,
+      accountName: fromAcc.name,
       toAccountId: toAcc.id,
       toAccountName: toAcc.name,
       categoryId: 'cat_transfer',
@@ -895,7 +920,7 @@ export function parseSingleTransactionDraft(
       categoryIcon: 'swap-horizontal-outline',
       categoryColor: '#38BDF8',
       date: txDate,
-      note: `Transfer to ${toAcc.name}`,
+      note: `Transfer from ${fromAcc.name} to ${toAcc.name}`,
     };
   }
 

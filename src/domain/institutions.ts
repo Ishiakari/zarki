@@ -493,11 +493,20 @@ export const INSTITUTIONS_LIST = Object.values(INSTITUTIONS);
 export function getInstitution(idOrName?: string | null): Institution | undefined {
   if (!idOrName) return undefined;
   const key = idOrName.toLowerCase().replace(/[\s\-_]/g, '');
+  // Pass 1: exact match on id, name, or shortName
   for (const inst of INSTITUTIONS_LIST) {
     const instKey = inst.id.toLowerCase().replace(/[\s\-_]/g, '');
     const instName = inst.name.toLowerCase().replace(/[\s\-_]/g, '');
     const instShort = inst.shortName.toLowerCase().replace(/[\s\-_]/g, '');
-    if (key === instKey || key.includes(instKey) || instName.includes(key) || instShort === key) {
+    if (key === instKey || key === instName || key === instShort) {
+      return inst;
+    }
+  }
+  // Pass 2: substring fallback
+  for (const inst of INSTITUTIONS_LIST) {
+    const instKey = inst.id.toLowerCase().replace(/[\s\-_]/g, '');
+    const instName = inst.name.toLowerCase().replace(/[\s\-_]/g, '');
+    if (key.includes(instKey) || instName.includes(key)) {
       return inst;
     }
   }

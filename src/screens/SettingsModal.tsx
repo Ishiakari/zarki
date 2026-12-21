@@ -24,27 +24,35 @@ interface SettingsModalProps {
   state: FinanceState;
   onUpdateProfile: (updates: { preferredName?: string; preferredCurrency?: string }) => void;
   onToggleArchiveAccount: (accountId: string) => void;
+  onImportData: (imported: Partial<FinanceState>) => void;
   onResetAllData: () => Promise<void>;
 }
 
-/** Profile, currency, backup export, archived accounts, and data reset screen. */
+/** Profile, currency, backup export/import, archived accounts, and data reset screen. */
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   onClose,
   state,
   onUpdateProfile,
   onToggleArchiveAccount,
+  onImportData,
   onResetAllData,
 }) => {
   const [nameInput, setNameInput] = useState(state.preferredName || '');
   const [currencyInput, setCurrencyInput] = useState(state.preferredCurrency || 'PHP');
   const [savedBanner, setSavedBanner] = useState(false);
+  const [showImportBox, setShowImportBox] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setNameInput(state.preferredName || '');
       setCurrencyInput(state.preferredCurrency || 'PHP');
       setSavedBanner(false);
+      setShowImportBox(false);
+      setImportText('');
+      setImportError(null);
     }
   }, [visible, state.preferredName, state.preferredCurrency]);
 
@@ -70,6 +78,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
     } catch {
       Alert.alert('Export Failed', 'Could not open the share sheet on this device.');
+    }
+  };
+
+  const handleImportBackup = () => {
+    const raw = importText.trim();
+    if (!raw) {
+      setImportError('Paste a Zarki JSON backup first.');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as Partial<FinanceState>;
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.transactions)) {
+        setImportError('Invalid backup format: expected accounts and transactions arrays.');
+        return;
+      }
+      setImportError(null);
+      Alert.alert(
+        'Restore Backup',
+        `Restore ${parsed.accounts.length} account(s) and ${parsed.transactions.length} transaction(s)? Current data will be replaced.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            onPress: () => {
+              onImportData(parsed);
+              setShowImportBox(false);
+              setImportText('');
+              setSavedBanner(true);
+            },
+          },
+        ]
+      );
+    } catch {
+      setImportError('Could not parse JSON. Make sure you pasted the full backup.');
     }
   };
 
@@ -194,6 +236,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 styles.rowDivider,
                 pressed && { backgroundColor: theme.surface2 },
               ]}
+              onPress={() => {
+                setShowImportBox(prev => !prev);
+                setImportError(null);
+              }}
+            >
+              <View style={styles.actionLeft}>
+                <Ionicons name="download-outline" size={20} color={theme.primaryLight} />
+                <Text style={styles.rowTitle}>Import JSON Backup</Text>
+              </View>
+              <Ionicons
+                name={showImportBox ? 'chevron-down' : 'chevron-forward'}
+                size={18}
+                color={theme.textSecondary}
+              />
+            </Pressable>
+
+            {showImportBox && (
+              <View style={[styles.importBox, styles.rowDivider]}>
+                <TextInput
+                  style={styles.importInput}
+                  placeholder="Paste exported Zarki JSON backup here..."
+                  placeholderTextColor={theme.placeholder}
+                  multiline
+                  value={importText}
+                  onChangeText={val => {
+                    setImportText(val);
+                    if (importError) setImportError(null);
+                  }}
+                  accessibilityLabel="JSON backup input"
+                />
+                {importError ? <Text style={styles.importError}>{importError}</Text> : null}
+                <ScalePressable
+                  pressScale={0.97}
+                  style={styles.importBtn}
+                  onPress={handleImportBackup}
+                >
+                  <Text style={styles.importBtnText}>Restore Backup</Text>
+                </ScalePressable>
+              </View>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionRow,
+                styles.rowDivider,
+                pressed && { backgroundColor: theme.surface2 },
+              ]}
               onPress={handleExportBackup}
             >
               <View style={styles.actionLeft}>
@@ -202,6 +292,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionRow,
+                styles.rowDivider,
+                pressed && { backgroundColor: theme.surface2 },
+              ]}
+              onPress={() => {
+                setShowImportBox(prev => !prev);
+                setImportError(null);
+              }}
+            >
+              <View style={styles.actionLeft}>
+                <Ionicons name="download-outline" size={20} color={theme.primaryLight} />
+                <Text style={styles.rowTitle}>Import JSON Backup</Text>
+              </View>
+              <Ionicons
+                name={showImportBox ? 'chevron-down' : 'chevron-forward'}
+                size={18}
+                color={theme.textSecondary}
+              />
+            </Pressable>
+
+            {showImportBox && (
+              <View style={[styles.importBox, styles.rowDivider]}>
+                <TextInput
+                  style={styles.importInput}
+                  placeholder="Paste exported Zarki JSON backup here..."
+                  placeholderTextColor={theme.placeholder}
+                  multiline
+                  value={importText}
+                  onChangeText={val => {
+                    setImportText(val);
+                    if (importError) setImportError(null);
+                  }}
+                  accessibilityLabel="JSON backup input"
+                />
+                {importError ? <Text style={styles.importError}>{importError}</Text> : null}
+                <ScalePressable
+                  pressScale={0.97}
+                  style={styles.importBtn}
+                  onPress={handleImportBackup}
+                >
+                  <Text style={styles.importBtnText}>Restore Backup</Text>
+                </ScalePressable>
+              </View>
+            )}
 
             <Pressable
               accessibilityRole="button"
@@ -367,6 +505,39 @@ const styles = StyleSheet.create({
   unarchiveBtnText: {
     color: theme.primaryLight,
     fontSize: 13,
+    fontWeight: '700',
+  },
+  importBox: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  importInput: {
+    backgroundColor: theme.surface2,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 92,
+    maxHeight: 160,
+    color: theme.text,
+    fontSize: 12,
+    textAlignVertical: 'top',
+  },
+  importError: {
+    color: theme.dangerText,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  importBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: theme.primaryPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  importBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '700',
   },
   brandFooter: {

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
+import { ScalePressable } from '../components/ScalePressable';
 import { Account, Category, Transaction, TransactionType } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { formatRelativeDateLabel } from '../domain/dateUtils';
@@ -299,7 +300,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               accessibilityLabel="Search transactions"
             />
             {searchQuery.length > 0 && (
-              <Pressable
+              <ScalePressable
+                pressScale={0.88}
                 accessibilityRole="button"
                 accessibilityLabel="Clear search"
                 hitSlop={10}
@@ -307,7 +309,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 style={styles.clearSearchBtn}
               >
                 <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
-              </Pressable>
+              </ScalePressable>
             )}
           </View>
 
@@ -320,21 +322,18 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             {FILTER_OPTIONS.map(opt => {
               const active = typeFilter === opt.id;
               return (
-                <Pressable
+                <ScalePressable
                   key={opt.id}
+                  pressScale={0.94}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    active && styles.filterChipActive,
-                    pressed && { opacity: 0.78 },
-                  ]}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
                   onPress={() => setTypeFilter(opt.id)}
                 >
                   <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
                     {opt.label}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               );
             })}
 
@@ -346,22 +345,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               activeAccounts.map(acc => {
                 const active = accountFilter === acc.id;
                 return (
-                  <Pressable
+                  <ScalePressable
                     key={acc.id}
+                    pressScale={0.94}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    style={({ pressed }) => [
-                      styles.filterChip,
-                      active && styles.filterChipActive,
-                      pressed && { opacity: 0.78 },
-                    ]}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
                     onPress={() => setAccountFilter(prev => (prev === acc.id ? 'all' : acc.id))}
                   >
                     <View style={[styles.filterDot, { backgroundColor: acc.color }]} />
                     <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
                       {acc.name}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 );
               })}
           </ScrollView>
@@ -384,9 +380,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           <Text style={styles.emptyTitle}>No Matching Entries</Text>
           <Text style={styles.emptyText}>Try a different search or clear active filters.</Text>
           {hasActiveFilters && (
-            <Pressable
+            <ScalePressable
+              pressScale={0.95}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.resetFiltersBtn, pressed && { opacity: 0.8 }]}
+              style={styles.resetFiltersBtn}
               onPress={() => {
                 setSearchQuery('');
                 setTypeFilter('all');
@@ -394,7 +391,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               }}
             >
               <Text style={styles.resetFiltersText}>Clear filters</Text>
-            </Pressable>
+            </ScalePressable>
           )}
         </View>
       ) : (

@@ -53,6 +53,7 @@ function AppContent() {
     addRecurring,
     deleteRecurring,
     toggleRecurringActive,
+    logRecurringNow,
     addInstallment,
     incrementInstallmentTerm,
     deleteInstallment,
@@ -65,6 +66,7 @@ function AppContent() {
     updateCategoryClassification,
     updateBudgetRuleConfig,
     updateProfile,
+    importFinanceData,
     resetAllData,
   } = useFinanceStore();
   const [activeTab, setActiveTab] = useState<Tab>('wallet');
@@ -279,6 +281,7 @@ function AppContent() {
             onAddRecurring={addRecurring}
             onDeleteRecurring={deleteRecurring}
             onToggleRecurring={toggleRecurringActive}
+            onLogRecurringNow={logRecurringNow}
             onAddInstallment={addInstallment}
             onIncrementInstallment={incrementInstallmentTerm}
             onDeleteInstallment={deleteInstallment}
@@ -414,6 +417,7 @@ function AppContent() {
         state={state}
         onUpdateProfile={updateProfile}
         onToggleArchiveAccount={archiveAccount}
+        onImportData={importFinanceData}
         onResetAllData={resetAllData}
       />
     </View>

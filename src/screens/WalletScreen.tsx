@@ -379,12 +379,9 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         <View style={styles.spentTodayCard}>
           <View style={styles.periodHeaderRow}>
             <View style={styles.periodRow}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.periodChip,
-                  period === 'net' && styles.periodChipActive,
-                  Platform.OS === 'ios' && pressed && styles.chipPressed,
-                ]}
+              <ScalePressable
+                pressScale={0.94}
+                style={[styles.periodChip, period === 'net' && styles.periodChipActive]}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                 android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
                 onPress={() => handlePeriodChange('net')}
@@ -392,14 +389,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <Text style={[styles.periodChipText, period === 'net' && styles.periodChipTextActive]}>
                   Net Worth
                 </Text>
-              </Pressable>
+              </ScalePressable>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.periodChip,
-                  period === 'month' && styles.periodChipActive,
-                  Platform.OS === 'ios' && pressed && styles.chipPressed,
-                ]}
+              <ScalePressable
+                pressScale={0.94}
+                style={[styles.periodChip, period === 'month' && styles.periodChipActive]}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                 android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
                 onPress={() => handlePeriodChange('month')}
@@ -407,14 +401,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <Text style={[styles.periodChipText, period === 'month' && styles.periodChipTextActive]}>
                   Month
                 </Text>
-              </Pressable>
+              </ScalePressable>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.periodChip,
-                  period === 'today' && styles.periodChipActive,
-                  Platform.OS === 'ios' && pressed && styles.chipPressed,
-                ]}
+              <ScalePressable
+                pressScale={0.94}
+                style={[styles.periodChip, period === 'today' && styles.periodChipActive]}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                 android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: false }}
                 onPress={() => handlePeriodChange('today')}
@@ -422,15 +413,16 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <Text style={[styles.periodChipText, period === 'today' && styles.periodChipTextActive]}>
                   Today
                 </Text>
-              </Pressable>
+              </ScalePressable>
             </View>
 
             {/* Balance Privacy Eye Toggle (matches Image 1) */}
-            <Pressable
+            <ScalePressable
+              pressScale={0.88}
               accessibilityRole="button"
               accessibilityLabel={isBalanceHidden ? 'Show balances' : 'Hide balances'}
               hitSlop={10}
-              style={({ pressed }) => [styles.privacyEyeBtn, pressed && { opacity: 0.7 }]}
+              style={styles.privacyEyeBtn}
               onPress={() => setIsBalanceHidden(prev => !prev)}
             >
               <Ionicons
@@ -438,7 +430,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 size={18}
                 color={theme.textSecondary}
               />
-            </Pressable>
+            </ScalePressable>
           </View>
 
           <Text style={styles.metricLabel}>
@@ -589,13 +581,10 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         {filterChips.map(chip => {
           const isActive = categoryFilter === chip.key;
           return (
-            <Pressable
+            <ScalePressable
               key={chip.key}
-              style={({ pressed }) => [
-                styles.walletFilterChip,
-                isActive && styles.walletFilterChipActive,
-                pressed && { opacity: 0.78 },
-              ]}
+              pressScale={0.94}
+              style={[styles.walletFilterChip, isActive && styles.walletFilterChipActive]}
               onPress={() => {
                 LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                 setCategoryFilter(chip.key);
@@ -604,7 +593,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               <Text style={[styles.walletFilterChipText, isActive && styles.walletFilterChipTextActive]}>
                 {chip.label}
               </Text>
-            </Pressable>
+            </ScalePressable>
           );
         })}
       </ScrollView>
@@ -630,8 +619,9 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           {viewModes.map(vm => {
             const active = viewMode === vm.mode;
             return (
-              <Pressable
+              <ScalePressable
                 key={vm.mode}
+                pressScale={0.9}
                 accessibilityRole="button"
                 accessibilityLabel={vm.label}
                 hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
@@ -643,7 +633,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                   size={16}
                   color={active ? '#FFFFFF' : theme.textSecondary}
                 />
-              </Pressable>
+              </ScalePressable>
             );
           })}
         </View>
@@ -678,7 +668,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
 
               <View style={styles.sectionHeaderRight}>
                 {viewMode === 'stack' && sec.items.length > 1 && !isCollapsed && (
-                  <Pressable
+                  <ScalePressable
+                    pressScale={0.93}
                     style={styles.fanToggleBtn}
                     onPress={() => toggleStackExpanded(sec.key)}
                     hitSlop={8}
@@ -686,7 +677,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     <Text style={styles.fanToggleText}>
                       {isExpandedDeck ? 'Stack' : 'Expand'}
                     </Text>
-                  </Pressable>
+                  </ScalePressable>
                 )}
                 <Text style={styles.sectionSubtotalText}>
                   {formatMaybeMasked(subtotal)}

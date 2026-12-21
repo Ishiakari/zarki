@@ -72,6 +72,7 @@ interface PlanScreenProps {
   onAddRecurring?: (rec: Omit<RecurringTransaction, 'id'>) => void;
   onDeleteRecurring?: (recId: string) => void;
   onToggleRecurring?: (recId: string) => void;
+  onLogRecurringNow?: (recId: string) => void;
   onAddInstallment?: (inst: Omit<InstallmentPlan, 'id'>) => void;
   onIncrementInstallment?: (installmentId: string) => void;
   onDeleteInstallment?: (installmentId: string) => void;
@@ -174,6 +175,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   onAddRecurring,
   onDeleteRecurring,
   onToggleRecurring,
+  onLogRecurringNow,
   onAddInstallment,
   onIncrementInstallment,
   onDeleteInstallment,
@@ -984,6 +986,18 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                           {formatCurrency(rec.amount, currency)}
                         </Text>
                         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                          {rec.isActive && onLogRecurringNow && (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Log ${rec.name} now`}
+                              style={[styles.statusTogglePill, { backgroundColor: theme.primarySoft }]}
+                              onPress={() => onLogRecurringNow(rec.id)}
+                            >
+                              <Text style={[styles.statusToggleText, { color: theme.primaryLight }]}>
+                                Log
+                              </Text>
+                            </Pressable>
+                          )}
                           <Pressable
                             accessibilityRole="button"
                             style={[styles.statusTogglePill, !rec.isActive && styles.statusTogglePillPaused]}

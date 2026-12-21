@@ -1,4 +1,5 @@
 import { Account, AccountType, DebtReceivable, Transaction, Budget } from '../types';
+import { getLocalDateString, shiftLocalDate } from './dateUtils';
 
 /**
  * Liability accounts represent borrowed money or obligations (Credit cards, loans)
@@ -36,14 +37,14 @@ export function calculateNetWorth(accounts: Account[], debts: DebtReceivable[]):
 
 export function calculateTotalAssets(accounts: Account[]): number {
   return accounts
-    .filter(acc => !isLiabilityAccount(acc.type) && !acc.archivedAt)
-    .reduce((sum, acc) => sum + Math.max(0, acc.balance), 0);
+    .filter(acc => !isLiabilityAccount(acc.type) && acc.includeInNetBalance && !acc.archivedAt)
+    .reduce((sum, acc) => sum + acc.balance, 0);
 }
 
 export function calculateTotalLiabilities(accounts: Account[], debts: DebtReceivable[]): number {
   const accountLiabilities = accounts
-    .filter(acc => isLiabilityAccount(acc.type) && !acc.archivedAt)
-    .reduce((sum, acc) => sum + Math.max(0, acc.balance), 0);
+    .filter(acc => isLiabilityAccount(acc.type) && acc.includeInNetBalance && !acc.archivedAt)
+    .reduce((sum, acc) => sum + acc.balance, 0);
 
   const personalDebts = debts
     .filter(d => d.type === 'debt' && !d.closedAt)
@@ -61,16 +62,35 @@ export function calculateMonthlySpending(
     .reduce((sum, tx) => sum + tx.amount, 0);
 }
 
+function isDateInBudgetInterval(dateStr: string, interval: Budget['interval'], yearMonth: string): boolean {
+  if (interval === 'yearly') {
+    return dateStr.startsWith(yearMonth.slice(0, 4));
+  }
+  if (interval === 'weekly') {
+    const today = new Date();
+    const dayOfWeek = (today.getDay() + 6) % 7; // Monday = 0
+    const mondayStr = shiftLocalDate(getLocalDateString(today), -dayOfWeek);
+    const sundayStr = shiftLocalDate(mondayStr, 6);
+    return dateStr >= mondayStr && dateStr <= sundayStr;
+  }
+  return dateStr.startsWith(yearMonth);
+}
+
 export function calculateBudgetProgress(
   budget: Budget,
   transactions: Transaction[],
   yearMonth: string
 ): { spent: number; limit: number; remaining: number; percent: number } {
   const spent = transactions
-    .filter(tx => tx.type === 'expense' && tx.categoryId === budget.categoryId && tx.date.startsWith(yearMonth))
+    .filter(
+      tx =>
+        tx.type === 'expense' &&
+        tx.categoryId === budget.categoryId &&
+        isDateInBudgetInterval(tx.date, budget.interval, yearMonth)
+    )
     .reduce((sum, tx) => sum + tx.amount, 0);
 
-  const remaining = Math.max(0, budget.amount - spent);
+  const remaining = budget.amount - spent;
   const percent = budget.amount > 0 ? Math.min(100, Math.round((spent / budget.amount) * 100)) : 0;
 
   return { spent, limit: budget.amount, remaining, percent };

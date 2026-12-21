@@ -110,3 +110,54 @@ export function computePhilippineIncomeTax2026(
     basisLabel,
   };
 }
+
+export interface StatutoryContributionsResult {
+  monthlyGross: number;
+  sssEmployee: number;
+  philHealthEmployee: number;
+  pagIbigEmployee: number;
+  totalMonthlyContributions: number;
+  totalAnnualContributions: number;
+}
+
+/**
+ * Estimates monthly & annual employee statutory contributions (SSS, PhilHealth, Pag-IBIG)
+ * using 2025/2026 Philippine contribution schedules.
+ */
+export function computePhilippineStatutoryContributions2026(
+  monthlyGross: number
+): StatutoryContributionsResult {
+  const gross = Math.max(0, monthlyGross);
+  if (gross === 0) {
+    return {
+      monthlyGross: 0,
+      sssEmployee: 0,
+      philHealthEmployee: 0,
+      pagIbigEmployee: 0,
+      totalMonthlyContributions: 0,
+      totalAnnualContributions: 0,
+    };
+  }
+
+  // SSS: 5% employee share on Monthly Salary Credit (clamped 5,000 to 35,000, rounded to 500 steps)
+  const sssMsc = Math.min(35000, Math.max(5000, Math.round(gross / 500) * 500));
+  const sssEmployee = sssMsc * 0.05;
+
+  // PhilHealth: 5% total (2.5% employee share), floor 10,000, ceiling 100,000
+  const phBase = Math.min(100000, Math.max(10000, gross));
+  const philHealthEmployee = phBase * 0.025;
+
+  // Pag-IBIG: 2% of monthly compensation up to 10,000 ceiling (max 200/month)
+  const pagIbigEmployee = Math.min(10000, gross) * 0.02;
+
+  const totalMonthlyContributions = sssEmployee + philHealthEmployee + pagIbigEmployee;
+
+  return {
+    monthlyGross: gross,
+    sssEmployee,
+    philHealthEmployee,
+    pagIbigEmployee,
+    totalMonthlyContributions,
+    totalAnnualContributions: totalMonthlyContributions * 12,
+  };
+}

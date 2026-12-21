@@ -10,20 +10,24 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
+import { motionTokens, springs } from '../theme/motion';
 
 export interface ScalePressableProps extends PressableProps {
-  /** Scale factor applied while pressed. Defaults to 0.95. */
+  /** Scale factor applied while pressed. Defaults to motionTokens.scale.press (0.95). */
   pressScale?: number;
+  /** Opacity applied while pressed. Defaults to motionTokens.opacity.pressed (0.88). */
+  pressOpacity?: number;
   /** Optional style for the outer animated scale wrapper (e.g. flex: 1). */
   containerStyle?: StyleProp<ViewStyle>;
 }
 
 /**
- * Tactile spring-animated Pressable that gives buttons subtle scale feedback
- * while honoring OS reduce-motion preferences.
+ * Tactile spring-animated Pressable that gives buttons crisp press-in
+ * and lively spring release feedback while honoring OS reduce-motion preferences.
  */
 export const ScalePressable: React.FC<ScalePressableProps> = ({
-  pressScale = 0.95,
+  pressScale = motionTokens.scale.press,
+  pressOpacity = motionTokens.opacity.pressed,
   containerStyle,
   style,
   onPressIn,
@@ -33,6 +37,7 @@ export const ScalePressable: React.FC<ScalePressableProps> = ({
   ...rest
 }) => {
   const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
   const reduceMotionRef = useRef(false);
 
   useEffect(() => {
@@ -53,23 +58,38 @@ export const ScalePressable: React.FC<ScalePressableProps> = ({
     };
   }, []);
 
-  const animateTo = (target: number) => {
-    if (reduceMotionRef.current) return;
-    Animated.spring(scale, {
-      toValue: target,
-      speed: 50,
-      bounciness: target === 1 ? 6 : 0,
-      useNativeDriver: true,
-    }).start();
+  const animatePress = (isPressed: boolean) => {
+    if (reduceMotionRef.current) {
+      Animated.timing(opacity, {
+        toValue: isPressed ? motionTokens.opacity.reducedPressed : 1,
+        duration: motionTokens.duration.instant,
+        useNativeDriver: true,
+      }).start();
+      return;
+    }
+
+    const springConfig = isPressed ? springs.snappy : springs.livelyRelease;
+    Animated.parallel([
+      Animated.spring(scale, {
+        toValue: isPressed ? pressScale : 1,
+        ...springConfig,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacity, {
+        toValue: isPressed ? pressOpacity : 1,
+        duration: isPressed ? motionTokens.duration.instant : motionTokens.duration.fast,
+        useNativeDriver: true,
+      }),
+    ]).start();
   };
 
   const handlePressIn = (e: GestureResponderEvent) => {
-    if (!disabled) animateTo(pressScale);
+    if (!disabled) animatePress(true);
     onPressIn?.(e);
   };
 
   const handlePressOut = (e: GestureResponderEvent) => {
-    animateTo(1);
+    animatePress(false);
     onPressOut?.(e);
   };
 
@@ -93,7 +113,7 @@ export const ScalePressable: React.FC<ScalePressableProps> = ({
   };
 
   return (
-    <Animated.View style={[wrapperFlex, containerStyle, { transform: [{ scale }] }]}>
+    <Animated.View style={[wrapperFlex, containerStyle, { opacity, transform: [{ scale }] }]}>
       <Pressable
         {...rest}
         disabled={disabled}
