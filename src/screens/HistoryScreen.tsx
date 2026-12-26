@@ -4,13 +4,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable } from '../components/ScalePressable';
+import { Text, TextInput } from '../components/Typography';
 import { Account, Category, Transaction, TransactionType } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { formatRelativeDateLabel } from '../domain/dateUtils';

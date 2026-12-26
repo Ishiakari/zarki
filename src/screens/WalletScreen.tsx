@@ -10,8 +10,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   UIManager,
   View,
@@ -23,6 +21,7 @@ import {
   calculateNetWorth,
   calculateTotalAssets,
   calculateTotalLiabilities,
+  convertCurrency,
   formatCurrency,
   formatMaskedCurrency,
   getCurrencySymbol,
@@ -32,6 +31,7 @@ import { getLocalDateString, getLocalYearMonth, shiftLocalDate } from '../domain
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { CalculatorModal } from '../components/CalculatorModal';
 import { ScalePressable } from '../components/ScalePressable';
+import { Text, TextInput } from '../components/Typography';
 import { WalletAccountCard, WalletViewMode } from '../components/WalletAccountCard';
 import { theme, typography } from '../theme/colors';
 import { getInstitution, INSTITUTIONS_LIST, Institution } from '../domain/institutions';
@@ -53,6 +53,7 @@ interface WalletScreenProps {
   debts: DebtReceivable[];
   transactions: Transaction[];
   currency: string;
+  fxRates?: Record<string, number>;
   onOpenAddTransaction: (type?: 'expense' | 'income' | 'transfer', amount?: number) => void;
   onOpenChat?: () => void;
   onUpdateAccountBalance?: (accountId: string, newBalance: number) => void;
@@ -68,6 +69,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   debts,
   transactions,
   currency,
+  fxRates,
   onOpenAddTransaction,
   onOpenChat,
   onUpdateAccountBalance,
@@ -211,9 +213,9 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     );
   };
 
-  const netWorth = calculateNetWorth(accounts, debts);
-  const totalAssets = calculateTotalAssets(accounts);
-  const totalLiabilities = calculateTotalLiabilities(accounts, debts);
+  const netWorth = calculateNetWorth(accounts, debts, currency, fxRates);
+  const totalAssets = calculateTotalAssets(accounts, currency, fxRates);
+  const totalLiabilities = calculateTotalLiabilities(accounts, debts, currency, fxRates);
 
   const todayStr = getLocalDateString();
   const thisMonthStr = getLocalYearMonth();
@@ -643,10 +645,10 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       {sectionsToRender.map(sec => {
         const isCollapsed = Boolean(collapsedSections[sec.key]);
         const isExpandedDeck = Boolean(expandedStacks[sec.key]);
-        const subtotal = sec.items.reduce(
-          (sum, acc) => sum + (sec.isCredit ? -Math.max(0, acc.balance) : acc.balance),
-          0
-        );
+        const subtotal = sec.items.reduce((sum, acc) => {
+          const converted = convertCurrency(acc.balance, acc.currency || currency, currency, fxRates);
+          return sum + (sec.isCredit ? -Math.max(0, converted) : converted);
+        }, 0);
 
         return (
           <View key={sec.key} style={styles.accountGroupContainer}>

@@ -6,12 +6,12 @@ import {
   Pressable,
   StatusBar as RNStatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScalePressable } from './ScalePressable';
+import { Text } from './Typography';
 import { theme } from '../theme/colors';
 
 interface FullScreenSheetProps {

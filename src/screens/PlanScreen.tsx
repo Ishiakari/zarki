@@ -5,11 +5,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Text, TextInput } from '../components/Typography';
 import {
   Account,
   Budget,
@@ -41,6 +40,9 @@ import { getLocalDateString, getLocalYearMonth } from '../domain/dateUtils';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { FullScreenSheet } from '../components/FullScreenSheet';
 import { PlanListsSection } from '../components/PlanListsSection';
+import { AmountHero } from '../components/plan/AmountHero';
+import { PlanBudgetRuleSection } from '../components/plan/PlanBudgetRuleSection';
+import { PlanTaxSection } from '../components/plan/PlanTaxSection';
 import { theme, typography } from '../theme/colors';
 
 interface PlanScreenProps {
@@ -93,60 +95,6 @@ type PlanFilter =
   | 'lists'
   | 'tax';
 
-interface AmountHeroProps {
-  label: string;
-  value: string;
-  currency?: string;
-  expression?: string;
-  isActive?: boolean;
-  onPress: () => void;
-}
-
-/** Calm borderless hero numeric display used across Plan full-screen sheets. */
-const AmountHero: React.FC<AmountHeroProps> = ({
-  label,
-  value,
-  currency = 'PHP',
-  expression,
-  isActive = false,
-  onPress,
-}) => {
-  const currencySymbol = getCurrencySymbol(currency);
-  const numeric = parseFloat(value || '0');
-  const hasValue = !isNaN(numeric) && numeric > 0;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${currencySymbol}${formatNumberWithCommas(value || '0')}`}
-      style={styles.amountHeroWrap}
-      onPress={onPress}
-    >
-      <Text style={styles.amountHeroLabel}>{label}</Text>
-      <View style={styles.amountHeroMetaRow}>
-        {expression ? (
-          <Text style={styles.amountHeroExpr} numberOfLines={1}>
-            {expression}
-          </Text>
-        ) : !isActive ? (
-          <Text style={styles.amountHeroHint}>Tap to open keypad</Text>
-        ) : null}
-      </View>
-      <View style={styles.amountHeroRow}>
-        <Text style={styles.amountHeroCurrency}>{currencySymbol}</Text>
-        <Text
-          style={[styles.amountHeroValue, !hasValue && styles.amountHeroValueMuted]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {formatNumberWithCommas(value || '0')}
-        </Text>
-        {isActive && <View style={styles.amountHeroCursor} />}
-      </View>
-    </Pressable>
-  );
-};
-
 export const PlanScreen: React.FC<PlanScreenProps> = ({
   budgets,
   goals,
@@ -165,6 +113,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   onSetBudget,
   onDeleteBudget,
   onUpdateCategoryClassification,
+  onUpdateBudgetRuleConfig,
   onAddGoal,
   onUpdateGoal,
   onDeleteGoal,
@@ -530,163 +479,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
 
         {/* SECTION: 50/30/20 RULE BREAKDOWN */}
         {(activeFilter === 'all' || activeFilter === '503020') && (
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={styles.sectionTitleGroup}>
-                <Ionicons name="pie-chart" size={18} color="#38BDF8" />
-                <Text style={styles.sectionTitle}>50/30/20 Rule</Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.categoryClassifyBtn, pressed && { opacity: 0.7 }]}
-                onPress={() => setCatClassificationModalOpen(true)}
-                hitSlop={8}
-              >
-                <Ionicons name="options-outline" size={14} color={theme.info} />
-                <Text style={styles.categoryClassifyBtnText}>Classify</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.ruleSummaryCard}>
-              <View style={styles.ruleHeroRow}>
-                <View>
-                  <Text style={styles.ruleHeroLabel}>Monthly Cash Flow</Text>
-                  <Text style={styles.ruleHeroAmount}>
-                    {breakdown503020.totalIncome > 0
-                      ? formatCurrency(breakdown503020.totalIncome, currency)
-                      : formatCurrency(breakdown503020.totalExpenses, currency)}
-                  </Text>
-                  <Text style={styles.ruleHeroSub}>
-                    {breakdown503020.totalIncome > 0 ? 'Total Monthly Income' : 'Based on Monthly Outflow'}
-                  </Text>
-                </View>
-                <View style={styles.ruleBadge}>
-                  <Text style={styles.ruleBadgeText}>
-                    {Math.round(effectiveRuleConfig.needsRatio * 100)}/
-                    {Math.round(effectiveRuleConfig.wantsRatio * 100)}/
-                    {Math.round(effectiveRuleConfig.savingsRatio * 100)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.ruleSplitBar}>
-                <View
-                  style={[
-                    styles.ruleSplitSegment,
-                    {
-                      flex: Math.max(0.05, breakdown503020.needs.actual),
-                      backgroundColor: '#3B82F6',
-                    },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.ruleSplitSegment,
-                    {
-                      flex: Math.max(0.05, breakdown503020.wants.actual),
-                      backgroundColor: '#F59E0B',
-                    },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.ruleSplitSegment,
-                    {
-                      flex: Math.max(0.05, breakdown503020.savings.actual),
-                      backgroundColor: '#10B981',
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.pillarsGrid}>
-                {[
-                  {
-                    name: 'Needs',
-                    dot: '#3B82F6',
-                    percentColor: '#93C5FD',
-                    targetPct: Math.round(effectiveRuleConfig.needsRatio * 100),
-                    actual: breakdown503020.needs.actual,
-                    capLabel: `Cap ${formatCurrency(breakdown503020.needs.target, currency)}`,
-                    pctIncome: breakdown503020.needs.percentOfIncome,
-                    isBad: breakdown503020.needs.status === 'over',
-                    statusText:
-                      breakdown503020.needs.status === 'over'
-                        ? `Over ${formatCurrency(Math.abs(breakdown503020.needs.diff), currency)}`
-                        : `${formatCurrency(breakdown503020.needs.diff, currency)} left`,
-                  },
-                  {
-                    name: 'Wants',
-                    dot: '#F59E0B',
-                    percentColor: '#FCD34D',
-                    targetPct: Math.round(effectiveRuleConfig.wantsRatio * 100),
-                    actual: breakdown503020.wants.actual,
-                    capLabel: `Cap ${formatCurrency(breakdown503020.wants.target, currency)}`,
-                    pctIncome: breakdown503020.wants.percentOfIncome,
-                    isBad: breakdown503020.wants.status === 'over',
-                    statusText:
-                      breakdown503020.wants.status === 'over'
-                        ? `Over ${formatCurrency(Math.abs(breakdown503020.wants.diff), currency)}`
-                        : `${formatCurrency(breakdown503020.wants.diff, currency)} left`,
-                  },
-                  {
-                    name: 'Savings',
-                    dot: '#10B981',
-                    percentColor: '#86EFAC',
-                    targetPct: Math.round(effectiveRuleConfig.savingsRatio * 100),
-                    actual: breakdown503020.savings.actual,
-                    capLabel: `Goal ${formatCurrency(breakdown503020.savings.target, currency)}`,
-                    pctIncome: breakdown503020.savings.percentOfIncome,
-                    isBad: breakdown503020.savings.diff < 0,
-                    statusText:
-                      breakdown503020.savings.diff >= 0
-                        ? `Surplus ${formatCurrency(breakdown503020.savings.diff, currency)}`
-                        : `Deficit ${formatCurrency(Math.abs(breakdown503020.savings.diff), currency)}`,
-                  },
-                ].map(pillar => (
-                  <View key={pillar.name} style={styles.pillarCard}>
-                    <View style={styles.pillarHeader}>
-                      <View style={styles.pillarTitleRow}>
-                        <View style={[styles.pillarDot, { backgroundColor: pillar.dot }]} />
-                        <Text style={styles.pillarName}>{pillar.name}</Text>
-                      </View>
-                      <Text style={styles.pillarTargetPercent}>Target {pillar.targetPct}%</Text>
-                    </View>
-
-                    <Text style={styles.pillarActual}>
-                      {formatCurrency(pillar.actual, currency)}
-                    </Text>
-                    <Text style={styles.pillarTarget}>{pillar.capLabel}</Text>
-
-                    <View style={styles.pillarFooter}>
-                      <Text style={[styles.pillarPercent, { color: pillar.percentColor }]}>
-                        {pillar.pctIncome}% of income
-                      </Text>
-                      <Text
-                        style={[
-                          styles.pillarStatusTag,
-                          pillar.isBad ? { color: theme.dangerText } : { color: '#86EFAC' },
-                        ]}
-                      >
-                        {pillar.statusText}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.ruleAdviceBox}>
-                <Ionicons name="information-circle-outline" size={16} color={theme.info} />
-                <Text style={styles.ruleAdviceText}>
-                  {breakdown503020.needs.status === 'over'
-                    ? 'Needs exceed 50%. Try a temporary 70/20/10 split until fixed costs ease.'
-                    : breakdown503020.wants.status === 'over'
-                      ? 'Wants exceed 30%. Trimming dining or subscriptions will boost savings.'
-                      : 'Spending pace sits within the 50/30/20 benchmark.'}
-                </Text>
-              </View>
-            </View>
-          </View>
+          <PlanBudgetRuleSection
+            breakdown={breakdown503020}
+            config={effectiveRuleConfig}
+            currency={currency}
+            onOpenClassify={() => setCatClassificationModalOpen(true)}
+            onUpdateConfig={onUpdateBudgetRuleConfig}
+          />
         )}
 
         {/* SECTION 1: CATEGORY BUDGETS */}
@@ -1256,95 +1055,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
 
         {/* SECTION 7: BIR 2026 INCOME TAX ESTIMATOR */}
         {(activeFilter === 'all' || activeFilter === 'tax') && (
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionHeaderRow}>
-              <View style={styles.sectionTitleGroup}>
-                <Ionicons name="calculator-outline" size={18} color={theme.primaryLight} />
-                <Text style={styles.sectionTitle}>BIR 2026 Tax Estimator</Text>
-              </View>
-            </View>
-
-            <View style={styles.planCard}>
-              <View style={styles.taxResultBanner}>
-                <Text style={styles.taxBannerLabel}>Estimated Annual Tax</Text>
-                <Text style={styles.taxBannerAmount}>
-                  {taxCalculation.taxDue !== null
-                    ? formatCurrency(taxCalculation.taxDue, 'PHP')
-                    : '₱0.00'}
-                </Text>
-                <Text style={styles.taxBannerSub}>
-                  Monthly{' '}
-                  {taxCalculation.monthlyEquivalent !== null
-                    ? formatCurrency(taxCalculation.monthlyEquivalent, 'PHP')
-                    : '₱0.00'}
-                  , Effective Rate{' '}
-                  {taxCalculation.effectiveRate
-                    ? `${(taxCalculation.effectiveRate * 100).toFixed(1)}%`
-                    : '0%'}
-                </Text>
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                style={styles.taxIncomeTouchCard}
-                onPress={() => setTaxCalculatorModalOpen(true)}
-              >
-                <View>
-                  <Text style={styles.taxIncomeTouchSub}>Annual Taxable Income (PHP)</Text>
-                  <Text style={styles.taxIncomeTouchValue}>
-                    ₱{formatNumberWithCommas(taxAnnualIncome || '0')}
-                  </Text>
-                </View>
-                <View style={styles.taxCalcBadge}>
-                  <Ionicons name="keypad-outline" size={16} color={theme.primaryLight} />
-                  <Text style={styles.taxCalcBadgeText}>Edit</Text>
-                </View>
-              </Pressable>
-
-              <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Tax Regime</Text>
-              <View style={styles.regimeRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.regimeBtn, taxRegime === 'compensation' && styles.regimeBtnActive]}
-                  onPress={() => setTaxRegime('compensation')}
-                >
-                  <Text
-                    style={[
-                      styles.regimeBtnText,
-                      taxRegime === 'compensation' && styles.regimeBtnTextActive,
-                    ]}
-                  >
-                    Employed (Graduated)
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[
-                    styles.regimeBtn,
-                    taxRegime === 'self-employed-8' && styles.regimeBtnActive,
-                  ]}
-                  onPress={() => setTaxRegime('self-employed-8')}
-                >
-                  <Text
-                    style={[
-                      styles.regimeBtnText,
-                      taxRegime === 'self-employed-8' && styles.regimeBtnTextActive,
-                    ]}
-                  >
-                    8% Self-Employed
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View style={styles.taxFormulaBox}>
-                <Text style={styles.taxFormulaTitle}>Rule Basis</Text>
-                <Text style={styles.taxFormulaBody}>{taxCalculation.formulaLabel}</Text>
-                {taxCalculation.statusMessage ? (
-                  <Text style={styles.taxFormulaSub}>{taxCalculation.statusMessage}</Text>
-                ) : null}
-              </View>
-            </View>
-          </View>
+          <PlanTaxSection
+            taxAnnualIncome={taxAnnualIncome}
+            taxRegime={taxRegime}
+            taxCalculation={taxCalculation}
+            onChangeRegime={setTaxRegime}
+            onOpenIncomeKeypad={() => setTaxCalculatorModalOpen(true)}
+          />
         )}
 
         <View style={{ height: bottomInset + 120 }} />

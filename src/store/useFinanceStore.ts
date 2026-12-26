@@ -529,6 +529,13 @@ export function useFinanceStore() {
     });
   }, [updateStateAndPersist]);
 
+  const updateFxRates = useCallback((fxRates: Record<string, number>) => {
+    updateStateAndPersist(prev => ({
+      ...prev,
+      fxRates,
+    }));
+  }, [updateStateAndPersist]);
+
   const resetAllData = useCallback(async () => {
     await clearAllFinanceData();
     setState(INITIAL_STATE);
@@ -594,6 +601,7 @@ export function useFinanceStore() {
     updateCategoryClassification,
     updateBudgetRuleConfig,
     updateProfile,
+    updateFxRates,
     importFinanceData,
     resetAllData,
   };

@@ -5,15 +5,15 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { FinanceState } from '../types';
 import { FullScreenSheet } from '../components/FullScreenSheet';
 import { ScalePressable } from '../components/ScalePressable';
+import { Text, TextInput } from '../components/Typography';
 import { ZarkiMascot } from '../components/ZarkiMascot';
+import { convertCurrency } from '../domain/calculator';
 import { theme } from '../theme/colors';
 
 const CURRENCY_OPTIONS = ['PHP', 'USD', 'SGD', 'EUR', 'JPY', 'GBP', 'AUD'];
@@ -23,38 +23,58 @@ interface SettingsModalProps {
   onClose: () => void;
   state: FinanceState;
   onUpdateProfile: (updates: { preferredName?: string; preferredCurrency?: string }) => void;
+  onUpdateFxRates: (rates: Record<string, number>) => void;
   onToggleArchiveAccount: (accountId: string) => void;
   onImportData: (imported: Partial<FinanceState>) => void;
   onResetAllData: () => Promise<void>;
 }
 
-/** Profile, currency, backup export/import, archived accounts, and data reset screen. */
+/** Profile, currency, FX rates, backup export/import, archived accounts, and data reset screen. */
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   onClose,
   state,
   onUpdateProfile,
+  onUpdateFxRates,
   onToggleArchiveAccount,
   onImportData,
   onResetAllData,
 }) => {
   const [nameInput, setNameInput] = useState(state.preferredName || '');
   const [currencyInput, setCurrencyInput] = useState(state.preferredCurrency || 'PHP');
+  const [fxDrafts, setFxDrafts] = useState<Record<string, string>>({});
   const [savedBanner, setSavedBanner] = useState(false);
   const [showImportBox, setShowImportBox] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
 
+  const foreignCurrencies = useMemo(() => {
+    const base = (currencyInput || 'PHP').toUpperCase();
+    const set = new Set<string>();
+    state.accounts.forEach(acc => {
+      const c = (acc.currency || base).toUpperCase();
+      if (c !== base) set.add(c);
+    });
+    return Array.from(set);
+  }, [state.accounts, currencyInput]);
+
   useEffect(() => {
     if (visible) {
       setNameInput(state.preferredName || '');
       setCurrencyInput(state.preferredCurrency || 'PHP');
+      const nextDrafts: Record<string, string> = {};
+      if (state.fxRates) {
+        Object.entries(state.fxRates).forEach(([k, v]) => {
+          nextDrafts[k] = String(v);
+        });
+      }
+      setFxDrafts(nextDrafts);
       setSavedBanner(false);
       setShowImportBox(false);
       setImportText('');
       setImportError(null);
     }
-  }, [visible, state.preferredName, state.preferredCurrency]);
+  }, [visible, state.preferredName, state.preferredCurrency, state.fxRates]);
 
   const archivedAccounts = useMemo(
     () => state.accounts.filter(a => Boolean(a.archivedAt)),
@@ -66,6 +86,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       preferredName: nameInput.trim(),
       preferredCurrency: currencyInput,
     });
+    const parsedFx: Record<string, number> = {};
+    Object.entries(fxDrafts).forEach(([code, val]) => {
+      const n = parseFloat(val);
+      if (!isNaN(n) && n > 0) parsedFx[code] = n;
+    });
+    onUpdateFxRates(parsedFx);
     setSavedBanner(true);
   };
 
@@ -180,6 +206,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               })}
             </View>
 
+            {foreignCurrencies.length > 0 && (
+              <View style={{ marginTop: 14, gap: 8 }}>
+                <Text style={styles.fieldLabel}>
+                  Custom FX Rates (1 foreign unit = {currencyInput})
+                </Text>
+                {foreignCurrencies.map(code => {
+                  const defaultRate = convertCurrency(1, code, currencyInput).toFixed(2);
+                  return (
+                    <View key={code} style={styles.fxRow}>
+                      <Text style={styles.fxLabel}>1 {code} =</Text>
+                      <TextInput
+                        style={styles.fxInput}
+                        keyboardType="decimal-pad"
+                        placeholder={defaultRate}
+                        placeholderTextColor={theme.placeholder}
+                        value={fxDrafts[code] ?? ''}
+                        onChangeText={val => {
+                          setFxDrafts(prev => ({ ...prev, [code]: val }));
+                          setSavedBanner(false);
+                        }}
+                        accessibilityLabel={`FX rate for ${code}`}
+                      />
+                      <Text style={styles.fxUnit}>{currencyInput}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
             <ScalePressable
               pressScale={0.97}
               accessibilityRole="button"
@@ -229,54 +284,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Data & Backup</Text>
           <View style={styles.groupCard}>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionRow,
-                styles.rowDivider,
-                pressed && { backgroundColor: theme.surface2 },
-              ]}
-              onPress={() => {
-                setShowImportBox(prev => !prev);
-                setImportError(null);
-              }}
-            >
-              <View style={styles.actionLeft}>
-                <Ionicons name="download-outline" size={20} color={theme.primaryLight} />
-                <Text style={styles.rowTitle}>Import JSON Backup</Text>
-              </View>
-              <Ionicons
-                name={showImportBox ? 'chevron-down' : 'chevron-forward'}
-                size={18}
-                color={theme.textSecondary}
-              />
-            </Pressable>
-
-            {showImportBox && (
-              <View style={[styles.importBox, styles.rowDivider]}>
-                <TextInput
-                  style={styles.importInput}
-                  placeholder="Paste exported Zarki JSON backup here..."
-                  placeholderTextColor={theme.placeholder}
-                  multiline
-                  value={importText}
-                  onChangeText={val => {
-                    setImportText(val);
-                    if (importError) setImportError(null);
-                  }}
-                  accessibilityLabel="JSON backup input"
-                />
-                {importError ? <Text style={styles.importError}>{importError}</Text> : null}
-                <ScalePressable
-                  pressScale={0.97}
-                  style={styles.importBtn}
-                  onPress={handleImportBackup}
-                >
-                  <Text style={styles.importBtnText}>Restore Backup</Text>
-                </ScalePressable>
-              </View>
-            )}
-
             <Pressable
               accessibilityRole="button"
               style={({ pressed }) => [
@@ -539,6 +546,34 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  fxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fxLabel: {
+    color: theme.text,
+    fontSize: 13,
+    fontWeight: '700',
+    minWidth: 58,
+  },
+  fxInput: {
+    flex: 1,
+    backgroundColor: theme.surface2,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    minHeight: 40,
+    color: theme.text,
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  fxUnit: {
+    color: theme.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    minWidth: 36,
   },
   brandFooter: {
     alignItems: 'center',

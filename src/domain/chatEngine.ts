@@ -1,5 +1,5 @@
 import { Account, Category, FinanceState, Transaction, TransactionType } from '../types';
-import { formatCurrency, calculateMonthlySpending, calculateBudgetProgress, isLiabilityAccount } from './calculator';
+import { formatCurrency, calculateMonthlySpending, calculateBudgetProgress, isLiabilityAccount, convertCurrency } from './calculator';
 import { compute503020Breakdown, DEFAULT_BUDGET_RULE_CONFIG } from './budgetRule';
 import { getLocalDateString, getLocalYearMonth } from './dateUtils';
 
@@ -634,8 +634,16 @@ export function buildExactBalanceReply(state: FinanceState, input: string): Chat
     };
   }
 
-  const liquidTotal = debitAccounts.reduce((sum, a) => sum + a.balance, 0);
-  const highest = [...debitAccounts].sort((a, b) => b.balance - a.balance)[0];
+  const liquidTotal = debitAccounts.reduce(
+    (sum, a) =>
+      sum + convertCurrency(a.balance, a.currency || state.preferredCurrency, state.preferredCurrency, state.fxRates),
+    0
+  );
+  const highest = [...debitAccounts].sort(
+    (a, b) =>
+      convertCurrency(b.balance, b.currency || state.preferredCurrency, state.preferredCurrency, state.fxRates) -
+      convertCurrency(a.balance, a.currency || state.preferredCurrency, state.preferredCurrency, state.fxRates)
+  )[0];
 
   const breakdown = debitAccounts
     .map(a => `• ${a.name}: ${formatCurrency(a.balance, a.currency || state.preferredCurrency)}`)

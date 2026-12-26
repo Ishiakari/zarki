@@ -9,18 +9,63 @@ export function isLiabilityAccount(type: AccountType): boolean {
   return type === 'credit' || type === 'loans';
 }
 
+/** Default offline reference FX rates relative to 1 USD */
+export const DEFAULT_USD_RATES: Record<string, number> = {
+  USD: 1,
+  PHP: 58.0,
+  SGD: 1.34,
+  EUR: 0.92,
+  JPY: 152.0,
+  GBP: 0.79,
+  AUD: 1.54,
+};
+
 /**
- * Calculates total net worth:
+ * Converts an amount from `fromCurrency` to `toCurrency`.
+ * Uses `customRates[fromCurrency]` (units of `toCurrency` per 1 `fromCurrency`) if provided,
+ * otherwise falls back to offline reference cross-rates via USD.
+ */
+export function convertCurrency(
+  amount: number,
+  fromCurrency: string,
+  toCurrency: string,
+  customRates?: Record<string, number>
+): number {
+  const from = (fromCurrency || toCurrency || 'PHP').toUpperCase();
+  const to = (toCurrency || 'PHP').toUpperCase();
+  if (from === to) return amount;
+
+  const customRate = customRates?.[from];
+  if (typeof customRate === 'number' && customRate > 0) {
+    return amount * customRate;
+  }
+
+  const fromPerUsd = DEFAULT_USD_RATES[from];
+  const toPerUsd = DEFAULT_USD_RATES[to];
+  if (fromPerUsd && toPerUsd) {
+    return (amount / fromPerUsd) * toPerUsd;
+  }
+  return amount;
+}
+
+/**
+ * Calculates total net worth in `targetCurrency`:
  * Net Worth = (Assets + Debit + Investments) - (Credit Cards + Loans + Debts) + Receivables
  */
-export function calculateNetWorth(accounts: Account[], debts: DebtReceivable[]): number {
+export function calculateNetWorth(
+  accounts: Account[],
+  debts: DebtReceivable[],
+  targetCurrency = 'PHP',
+  fxRates?: Record<string, number>
+): number {
   const accountTotal = accounts
     .filter(acc => acc.includeInNetBalance && !acc.archivedAt)
     .reduce((sum, acc) => {
+      const converted = convertCurrency(acc.balance, acc.currency || targetCurrency, targetCurrency, fxRates);
       if (isLiabilityAccount(acc.type)) {
-        return sum - acc.balance;
+        return sum - converted;
       }
-      return sum + acc.balance;
+      return sum + converted;
     }, 0);
 
   const openDebts = debts
@@ -35,16 +80,33 @@ export function calculateNetWorth(accounts: Account[], debts: DebtReceivable[]):
   return accountTotal + openDebts;
 }
 
-export function calculateTotalAssets(accounts: Account[]): number {
+export function calculateTotalAssets(
+  accounts: Account[],
+  targetCurrency = 'PHP',
+  fxRates?: Record<string, number>
+): number {
   return accounts
     .filter(acc => !isLiabilityAccount(acc.type) && acc.includeInNetBalance && !acc.archivedAt)
-    .reduce((sum, acc) => sum + acc.balance, 0);
+    .reduce(
+      (sum, acc) =>
+        sum + convertCurrency(acc.balance, acc.currency || targetCurrency, targetCurrency, fxRates),
+      0
+    );
 }
 
-export function calculateTotalLiabilities(accounts: Account[], debts: DebtReceivable[]): number {
+export function calculateTotalLiabilities(
+  accounts: Account[],
+  debts: DebtReceivable[],
+  targetCurrency = 'PHP',
+  fxRates?: Record<string, number>
+): number {
   const accountLiabilities = accounts
     .filter(acc => isLiabilityAccount(acc.type) && acc.includeInNetBalance && !acc.archivedAt)
-    .reduce((sum, acc) => sum + acc.balance, 0);
+    .reduce(
+      (sum, acc) =>
+        sum + convertCurrency(acc.balance, acc.currency || targetCurrency, targetCurrency, fxRates),
+      0
+    );
 
   const personalDebts = debts
     .filter(d => d.type === 'debt' && !d.closedAt)
@@ -96,10 +158,19 @@ export function calculateBudgetProgress(
   return { spent, limit: budget.amount, remaining, percent };
 }
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  PHP: '₱',
+  USD: '$',
+  SGD: 'S$',
+  EUR: '€',
+  JPY: '¥',
+  GBP: '£',
+  AUD: 'A$',
+};
+
 export function getCurrencySymbol(currency = 'PHP'): string {
-  if (currency === 'PHP') return '₱';
-  if (currency === 'USD') return '$';
-  return `${currency} `;
+  const upper = currency.toUpperCase();
+  return CURRENCY_SYMBOLS[upper] || `${upper} `;
 }
 
 export function formatMaskedCurrency(currency = 'PHP'): string {

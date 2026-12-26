@@ -4,7 +4,6 @@ import {
   ImageBackground,
   Platform,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,6 +16,7 @@ import {
   getInstitution,
 } from '../domain/institutions';
 import { ScalePressable } from './ScalePressable';
+import { Text } from './Typography';
 
 export type WalletViewMode = 'stack' | 'banner' | 'grid' | 'compact';
 

@@ -6,9 +6,9 @@ import {
   Platform,
   StatusBar as RNStatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,8 +20,10 @@ import { AddTransactionModal } from './src/screens/AddTransactionModal';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { SettingsModal } from './src/screens/SettingsModal';
 import { ScalePressable } from './src/components/ScalePressable';
+import { Text } from './src/components/Typography';
 import { ZarkiMascot } from './src/components/ZarkiMascot';
 import { theme } from './src/theme/colors';
+import { APP_FONTS } from './src/theme/fonts';
 import { Transaction } from './src/types';
 
 type Tab = 'wallet' | 'history' | 'plan';
@@ -29,6 +31,7 @@ const TAB_ORDER: Tab[] = ['wallet', 'history', 'plan'];
 
 function AppContent() {
   const insets = useSafeAreaInsets();
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
   const {
     state,
     isLoaded,
@@ -66,6 +69,7 @@ function AppContent() {
     updateCategoryClassification,
     updateBudgetRuleConfig,
     updateProfile,
+    updateFxRates,
     importFinanceData,
     resetAllData,
   } = useFinanceStore();
@@ -139,7 +143,7 @@ function AppContent() {
   const topInset = Platform.OS === 'android' ? Math.max(insets.top, androidStatusBarHeight) : insets.top;
   const bottomInset = Platform.OS === 'android' ? Math.max(insets.bottom, 16) : Math.max(insets.bottom, 24);
 
-  if (!isLoaded) {
+  if (!isLoaded || (!fontsLoaded && !fontError)) {
     return (
       <View style={[styles.container, styles.center, styles.loadingWrap]}>
         <ZarkiMascot size={88} animated />
@@ -195,24 +199,12 @@ function AppContent() {
             pressScale={0.9}
             accessibilityRole="button"
             accessibilityLabel="Open AI Chat"
-            style={[styles.headerIconButton, { marginRight: 8 }]}
+            style={styles.headerIconButton}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
             hitSlop={6}
             onPress={() => setIsChatOpen(true)}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.text} />
-          </ScalePressable>
-
-          <ScalePressable
-            pressScale={0.9}
-            accessibilityRole="button"
-            accessibilityLabel="New Transaction"
-            style={styles.headerIconButton}
-            android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true, radius: 22 }}
-            hitSlop={6}
-            onPress={() => handleOpenAdd('expense')}
-          >
-            <Ionicons name="add" size={22} color={theme.primaryLight} />
           </ScalePressable>
         </View>
       </View>
@@ -230,6 +222,7 @@ function AppContent() {
             debts={state.debts}
             transactions={state.transactions}
             currency={state.preferredCurrency}
+            fxRates={state.fxRates}
             onOpenAddTransaction={handleOpenAdd}
             onOpenChat={() => setIsChatOpen(true)}
             onUpdateAccountBalance={updateAccountBalance}
@@ -416,6 +409,7 @@ function AppContent() {
         onClose={() => setIsSettingsOpen(false)}
         state={state}
         onUpdateProfile={updateProfile}
+        onUpdateFxRates={updateFxRates}
         onToggleArchiveAccount={archiveAccount}
         onImportData={importFinanceData}
         onResetAllData={resetAllData}

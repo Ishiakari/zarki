@@ -1,7 +1,8 @@
 ﻿import React, { useReducer, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, StyleSheet, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable } from './ScalePressable';
+import { Text } from './Typography';
 import { theme } from '../theme/colors';
 import { getCurrencySymbol } from '../domain/calculator';
 import {

@@ -2,12 +2,11 @@
 import {
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable } from './ScalePressable';
+import { Text, TextInput } from './Typography';
 import { FinanceNote, ShoppingItem, WarrantyItem } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { getLocalDateString } from '../domain/dateUtils';

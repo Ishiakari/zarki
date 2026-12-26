@@ -9,14 +9,13 @@ import {
   ScrollView,
   StatusBar as RNStatusBar,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { ScalePressable } from '../components/ScalePressable';
+import { Text, TextInput } from '../components/Typography';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
 import { getCurrencySymbol } from '../domain/calculator';
 import {

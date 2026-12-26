@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Modal,
   Pressable,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme/colors';
 import { CalculatorKeypad } from './CalculatorKeypad';
+import { Text } from './Typography';
 import { parseCalculatorValue } from '../domain/calculatorEngine';
 
 export interface CalculatorModalProps {

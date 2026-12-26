@@ -119,6 +119,8 @@ export interface FinanceNote {
 export interface FinanceState {
   preferredCurrency: string;
   preferredName: string;
+  /** Optional custom FX overrides: 1 unit of key currency -> value in preferredCurrency */
+  fxRates?: Record<string, number>;
   budgetRuleConfig?: {
     needsRatio: number;
     wantsRatio: number;

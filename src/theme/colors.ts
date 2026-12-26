@@ -1,4 +1,7 @@
+import { FONT_FAMILY } from './fonts';
+
 // Tarsi Refined Surface & Typographic Tokens (Module 2269)
+export { FONT_FAMILY };
 export const Colors = {
   light: {
     background: "#F8FAF9",
@@ -69,44 +72,52 @@ export const theme = Colors.dark;
 
 export const typography = {
   metricHero: {
+    fontFamily: FONT_FAMILY,
     fontSize: 34,
     lineHeight: 42,
     fontWeight: '800' as const,
     letterSpacing: -0.8,
   },
   title1: {
+    fontFamily: FONT_FAMILY,
     fontSize: 22,
     lineHeight: 28,
     fontWeight: '800' as const,
     letterSpacing: -0.4,
   },
   title2: {
+    fontFamily: FONT_FAMILY,
     fontSize: 18,
     lineHeight: 24,
     fontWeight: '700' as const,
     letterSpacing: -0.2,
   },
   headline: {
+    fontFamily: FONT_FAMILY,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '700' as const,
   },
   subheadline: {
+    fontFamily: FONT_FAMILY,
     fontSize: 15,
     lineHeight: 20,
     fontWeight: '600' as const,
   },
   body: {
+    fontFamily: FONT_FAMILY,
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '500' as const,
   },
   footnote: {
+    fontFamily: FONT_FAMILY,
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '600' as const,
   },
   caption: {
+    fontFamily: FONT_FAMILY,
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '700' as const,
@@ -114,6 +125,7 @@ export const typography = {
     textTransform: 'uppercase' as const,
   },
   micro: {
+    fontFamily: FONT_FAMILY,
     fontSize: 10,
     lineHeight: 14,
     fontWeight: '700' as const,

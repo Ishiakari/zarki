@@ -1,23 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
-  TextInput,
   Pressable,
   Modal,
   Platform,
   KeyboardAvoidingView,
   Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FinanceState, TransactionType } from '../types';
 import { ScalePressable } from '../components/ScalePressable';
+import { Text, TextInput } from '../components/Typography';
 import { ZarkiMascot } from '../components/ZarkiMascot';
 import { theme } from '../theme/colors';
-import { formatCurrency } from '../domain/calculator';
+import { formatCurrency, getCurrencySymbol } from '../domain/calculator';
 import {
   ChatMessage,
   ChatTransactionDraft,
@@ -51,16 +51,32 @@ interface ChatScreenProps {
   ) => void;
 }
 
-const DEFAULT_QUICK_REPLIES = [
-  'What is my balance?',
-  'Spent this month?',
-  'Spent today?',
-  'Budget status',
-  'Who owes me?',
-  'Log Lunch ₱150',
-  'Log Coffee ₱95 and Lunch ₱180',
-  'Emergency fund guidance',
-];
+const CHAT_STORAGE_KEY = '@zarki_chat_history_v1';
+const MAX_PERSISTED_MESSAGES = 60;
+
+function getDefaultQuickReplies(currency: string): string[] {
+  const sym = getCurrencySymbol(currency).trim();
+  return [
+    'What is my balance?',
+    'Spent this month?',
+    'Spent today?',
+    'Budget status',
+    'Who owes me?',
+    `Log Lunch ${sym}150`,
+    `Log Coffee ${sym}95 and Lunch ${sym}180`,
+    'Emergency fund guidance',
+  ];
+}
+
+function buildWelcomeMessage(preferredName: string, currency: string): ChatMessage {
+  return {
+    id: 'welcome',
+    sender: 'assistant',
+    text: `Hello${preferredName ? `, ${preferredName}` : ''}! I am your offline financial assistant. You can ask me about your account balances, spending, budgets, or tell me to log single or batch transactions (e.g. "Coffee 95 and lunch 180 on GCash").`,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    quickReplies: getDefaultQuickReplies(currency),
+  };
+}
 
 export const ChatScreen: React.FC<ChatScreenProps> = ({
   visible,
@@ -73,15 +89,56 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [inputText, setInputText] = useState('');
   const [memory, setMemory] = useState<ChatMemoryContext>({});
+  const [hasLoadedHistory, setHasLoadedHistory] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    {
-      id: 'welcome',
-      sender: 'assistant',
-      text: `Hello${state.preferredName ? `, ${state.preferredName}` : ''}! I am your offline financial assistant. You can ask me about your account balances, spending, budgets, or tell me to log single or batch transactions (e.g. "Coffee 95 and lunch 180 on GCash").`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      quickReplies: DEFAULT_QUICK_REPLIES,
-    },
+    buildWelcomeMessage(state.preferredName, state.preferredCurrency),
   ]);
+
+  // Inline draft editor state
+  const [editingDraftKey, setEditingDraftKey] = useState<string | null>(null);
+  const [editAmountText, setEditAmountText] = useState('');
+  const [editNoteText, setEditNoteText] = useState('');
+  const [editAccountId, setEditAccountId] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState('');
+
+  const defaultQuickReplies = getDefaultQuickReplies(state.preferredCurrency);
+  const activeAccounts = state.accounts.filter(a => !a.archivedAt);
+
+  // Load persisted chat history once on mount
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(CHAT_STORAGE_KEY)
+      .then(raw => {
+        if (!mounted || !raw) return;
+        const parsed = JSON.parse(raw) as {
+          messages?: ChatMessage[];
+          memory?: ChatMemoryContext;
+        };
+        if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+          setMessages(parsed.messages);
+        }
+        if (parsed.memory && typeof parsed.memory === 'object') {
+          setMemory(parsed.memory);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setHasLoadedHistory(true);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Persist chat history whenever messages or memory change after initial load
+  useEffect(() => {
+    if (!hasLoadedHistory) return;
+    const trimmed = messages.slice(-MAX_PERSISTED_MESSAGES);
+    AsyncStorage.setItem(
+      CHAT_STORAGE_KEY,
+      JSON.stringify({ messages: trimmed, memory })
+    ).catch(() => {});
+  }, [messages, memory, hasLoadedHistory]);
 
   useEffect(() => {
     if (visible) {
@@ -120,7 +177,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       drafts: result.drafts,
       draft: result.draft,
-      quickReplies: result.quickReplies || DEFAULT_QUICK_REPLIES,
+      quickReplies: result.quickReplies || defaultQuickReplies,
     };
 
     setMessages(prev => [...prev, userMsg, assistantMsg]);
@@ -198,7 +255,53 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     );
   };
 
+  const handleStartEditDraft = (msgId: string, draft: ChatTransactionDraft) => {
+    setEditingDraftKey(`${msgId}:${draft.id}`);
+    setEditAmountText(String(draft.amount));
+    setEditNoteText(draft.note || '');
+    setEditAccountId(draft.accountId);
+    setEditCategoryId(draft.categoryId);
+  };
+
+  const handleSaveEditDraft = (msgId: string, draftId: string) => {
+    const parsedAmount = parseFloat(editAmountText.replace(/,/g, ''));
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a valid positive number.');
+      return;
+    }
+    const nextAccount = activeAccounts.find(a => a.id === editAccountId);
+    const nextCategory = state.categories.find(c => c.id === editCategoryId);
+
+    const patchDraft = (d: ChatTransactionDraft): ChatTransactionDraft => {
+      if (d.id !== draftId) return d;
+      return {
+        ...d,
+        amount: parsedAmount,
+        note: editNoteText.trim() || d.note,
+        accountId: nextAccount ? nextAccount.id : d.accountId,
+        accountName: nextAccount ? nextAccount.name : d.accountName,
+        categoryId: nextCategory && d.type !== 'transfer' ? nextCategory.id : d.categoryId,
+        categoryName: nextCategory && d.type !== 'transfer' ? nextCategory.label : d.categoryName,
+        categoryIcon: nextCategory && d.type !== 'transfer' ? nextCategory.icon : d.categoryIcon,
+        categoryColor: nextCategory && d.type !== 'transfer' ? nextCategory.color : d.categoryColor,
+      };
+    };
+
+    setMessages(prev =>
+      prev.map(m => {
+        if (m.id !== msgId) return m;
+        return {
+          ...m,
+          draft: m.draft ? patchDraft(m.draft) : undefined,
+          drafts: m.drafts ? m.drafts.map(patchDraft) : undefined,
+        };
+      })
+    );
+    setEditingDraftKey(null);
+  };
+
   const handleCancelDrafts = (msgId: string) => {
+    setEditingDraftKey(null);
     setMessages(prev =>
       prev.map(m => (m.id === msgId ? { ...m, drafts: undefined, draft: undefined } : m))
     );
@@ -211,14 +314,16 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         text: 'Clear',
         style: 'destructive',
         onPress: () => {
+          setEditingDraftKey(null);
           setMemory({});
+          AsyncStorage.removeItem(CHAT_STORAGE_KEY).catch(() => {});
           setMessages([
             {
               id: `welcome_${Date.now()}`,
               sender: 'assistant',
               text: 'Conversation cleared. How can I help you with your finances?',
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              quickReplies: DEFAULT_QUICK_REPLIES,
+              quickReplies: defaultQuickReplies,
             },
           ]);
         },
@@ -227,8 +332,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   };
 
   const activeQuickReplies = messages.length > 0 && messages[messages.length - 1].sender === 'assistant'
-    ? messages[messages.length - 1].quickReplies || DEFAULT_QUICK_REPLIES
-    : DEFAULT_QUICK_REPLIES;
+    ? messages[messages.length - 1].quickReplies || defaultQuickReplies
+    : defaultQuickReplies;
 
   return (
     <Modal
@@ -337,68 +442,189 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
                       {/* Items List in Card */}
                       {draftsList.map((d, dIdx) => {
                         const isConfirmed = msg.isDraftConfirmed || (msg.confirmedDraftIds && msg.confirmedDraftIds.includes(d.id));
+                        const draftKey = `${msg.id}:${d.id}`;
+                        const isEditing = editingDraftKey === draftKey && !isConfirmed;
+                        const editableCategories = state.categories.filter(
+                          c => c.kind === (d.type === 'income' ? 'income' : 'expense')
+                        );
 
                         return (
                           <View
                             key={d.id || `draft_${dIdx}`}
-                            style={[
-                              styles.draftItemRow,
-                              dIdx > 0 && styles.draftItemRowBorder,
-                            ]}
+                            style={[dIdx > 0 && styles.draftItemRowBorder]}
                           >
-                            <View style={styles.draftItemLeft}>
-                              <View
-                                style={[
-                                  styles.draftItemIcon,
-                                  { backgroundColor: `${d.categoryColor || theme.primary}18` },
-                                ]}
-                              >
-                                <Ionicons
-                                  name={(d.categoryIcon as keyof typeof Ionicons.glyphMap) || 'pricetag-outline'}
-                                  size={16}
-                                  color={d.categoryColor || theme.primary}
-                                />
-                              </View>
-                              <View style={styles.draftItemMeta}>
-                                <Text style={styles.draftItemNote} numberOfLines={1}>
-                                  {d.note || d.categoryName}
-                                </Text>
-                                <Text style={styles.draftItemSub}>
-                                  {d.type === 'transfer'
-                                    ? `${d.accountName} -> ${d.toAccountName}`
-                                    : `${d.categoryName} • ${d.accountName}`}
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={styles.draftItemRight}>
-                              <Text
-                                style={[
-                                  styles.draftItemAmount,
-                                  d.type === 'income' && { color: '#10B981' },
-                                ]}
-                              >
-                                {d.type === 'income' ? '+' : ''}
-                                {formatCurrency(d.amount, state.preferredCurrency)}
-                              </Text>
-
-                              {isBatch && !msg.isDraftConfirmed && (
-                                <Pressable
-                                  disabled={isConfirmed}
+                            <View style={styles.draftItemRow}>
+                              <View style={styles.draftItemLeft}>
+                                <View
                                   style={[
-                                    styles.draftItemMiniBtn,
-                                    isConfirmed && styles.draftItemMiniBtnDone,
+                                    styles.draftItemIcon,
+                                    { backgroundColor: `${d.categoryColor || theme.primary}18` },
                                   ]}
-                                  onPress={() => handleConfirmSingleDraft(msg.id, d)}
                                 >
                                   <Ionicons
-                                    name={isConfirmed ? 'checkmark-circle' : 'checkmark'}
-                                    size={14}
-                                    color={isConfirmed ? '#10B981' : theme.textSecondary}
+                                    name={(d.categoryIcon as keyof typeof Ionicons.glyphMap) || 'pricetag-outline'}
+                                    size={16}
+                                    color={d.categoryColor || theme.primary}
                                   />
-                                </Pressable>
-                              )}
+                                </View>
+                                <View style={styles.draftItemMeta}>
+                                  <Text style={styles.draftItemNote} numberOfLines={1}>
+                                    {d.note || d.categoryName}
+                                  </Text>
+                                  <Text style={styles.draftItemSub}>
+                                    {d.type === 'transfer'
+                                      ? `${d.accountName} -> ${d.toAccountName}`
+                                      : `${d.categoryName} • ${d.accountName}`}
+                                  </Text>
+                                </View>
+                              </View>
+
+                              <View style={styles.draftItemRight}>
+                                <Text
+                                  style={[
+                                    styles.draftItemAmount,
+                                    d.type === 'income' && { color: '#10B981' },
+                                  ]}
+                                >
+                                  {d.type === 'income' ? '+' : ''}
+                                  {formatCurrency(d.amount, state.preferredCurrency)}
+                                </Text>
+
+                                {!isConfirmed && (
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Edit draft"
+                                    hitSlop={8}
+                                    style={[
+                                      styles.draftItemMiniBtn,
+                                      isEditing && styles.draftItemMiniBtnActive,
+                                    ]}
+                                    onPress={() =>
+                                      isEditing
+                                        ? setEditingDraftKey(null)
+                                        : handleStartEditDraft(msg.id, d)
+                                    }
+                                  >
+                                    <Ionicons
+                                      name={isEditing ? 'close' : 'create-outline'}
+                                      size={14}
+                                      color={isEditing ? theme.primaryLight : theme.textSecondary}
+                                    />
+                                  </Pressable>
+                                )}
+
+                                {isBatch && !msg.isDraftConfirmed && (
+                                  <Pressable
+                                    disabled={isConfirmed}
+                                    style={[
+                                      styles.draftItemMiniBtn,
+                                      isConfirmed && styles.draftItemMiniBtnDone,
+                                    ]}
+                                    onPress={() => handleConfirmSingleDraft(msg.id, d)}
+                                  >
+                                    <Ionicons
+                                      name={isConfirmed ? 'checkmark-circle' : 'checkmark'}
+                                      size={14}
+                                      color={isConfirmed ? '#10B981' : theme.textSecondary}
+                                    />
+                                  </Pressable>
+                                )}
+                              </View>
                             </View>
+
+                            {isEditing && (
+                              <View style={styles.draftEditorBox}>
+                                <View style={styles.draftEditorRow}>
+                                  <TextInput
+                                    style={[styles.draftEditorInput, { flex: 1 }]}
+                                    value={editAmountText}
+                                    onChangeText={setEditAmountText}
+                                    keyboardType="decimal-pad"
+                                    placeholder="Amount"
+                                    placeholderTextColor={theme.placeholder}
+                                    accessibilityLabel="Edit draft amount"
+                                  />
+                                  <TextInput
+                                    style={[styles.draftEditorInput, { flex: 1.6 }]}
+                                    value={editNoteText}
+                                    onChangeText={setEditNoteText}
+                                    placeholder="Note"
+                                    placeholderTextColor={theme.placeholder}
+                                    accessibilityLabel="Edit draft note"
+                                  />
+                                </View>
+
+                                {activeAccounts.length > 0 && (
+                                  <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.draftEditorChips}
+                                  >
+                                    {activeAccounts.map(acc => {
+                                      const selected = editAccountId === acc.id;
+                                      return (
+                                        <Pressable
+                                          key={acc.id}
+                                          style={[
+                                            styles.draftEditorChip,
+                                            selected && styles.draftEditorChipActive,
+                                          ]}
+                                          onPress={() => setEditAccountId(acc.id)}
+                                        >
+                                          <Text
+                                            style={[
+                                              styles.draftEditorChipText,
+                                              selected && styles.draftEditorChipTextActive,
+                                            ]}
+                                          >
+                                            {acc.name}
+                                          </Text>
+                                        </Pressable>
+                                      );
+                                    })}
+                                  </ScrollView>
+                                )}
+
+                                {d.type !== 'transfer' && editableCategories.length > 0 && (
+                                  <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    contentContainerStyle={styles.draftEditorChips}
+                                  >
+                                    {editableCategories.map(cat => {
+                                      const selected = editCategoryId === cat.id;
+                                      return (
+                                        <Pressable
+                                          key={cat.id}
+                                          style={[
+                                            styles.draftEditorChip,
+                                            selected && styles.draftEditorChipActive,
+                                          ]}
+                                          onPress={() => setEditCategoryId(cat.id)}
+                                        >
+                                          <Text
+                                            style={[
+                                              styles.draftEditorChipText,
+                                              selected && styles.draftEditorChipTextActive,
+                                            ]}
+                                          >
+                                            {cat.label}
+                                          </Text>
+                                        </Pressable>
+                                      );
+                                    })}
+                                  </ScrollView>
+                                )}
+
+                                <ScalePressable
+                                  pressScale={0.96}
+                                  style={styles.draftEditorSaveBtn}
+                                  onPress={() => handleSaveEditDraft(msg.id, d.id)}
+                                >
+                                  <Text style={styles.draftEditorSaveText}>Apply Edit</Text>
+                                </ScalePressable>
+                              </View>
+                            )}
                           </View>
                         );
                       })}
@@ -691,6 +917,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: theme.text,
+    fontVariant: ['tabular-nums'],
   },
   draftItemMiniBtn: {
     width: 26,
@@ -702,9 +929,71 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.cardBorder,
   },
+  draftItemMiniBtnActive: {
+    backgroundColor: theme.primarySoft,
+    borderColor: theme.primary,
+  },
   draftItemMiniBtnDone: {
     backgroundColor: '#10B98115',
     borderColor: '#10B98140',
+  },
+  draftEditorBox: {
+    backgroundColor: theme.surface1,
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  draftEditorRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  draftEditorInput: {
+    backgroundColor: theme.surface2,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 36,
+    color: theme.text,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  draftEditorChips: {
+    gap: 6,
+  },
+  draftEditorChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  draftEditorChipActive: {
+    backgroundColor: theme.primarySoft,
+    borderColor: theme.primary,
+  },
+  draftEditorChipText: {
+    color: theme.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  draftEditorChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  draftEditorSaveBtn: {
+    minHeight: 34,
+    borderRadius: 8,
+    backgroundColor: theme.primaryPressed,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  draftEditorSaveText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   draftActionButtons: {
     flexDirection: 'row',
