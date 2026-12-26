@@ -1,71 +1,73 @@
 import { FONT_FAMILY } from './fonts';
 
-// Tarsi Refined Surface & Typographic Tokens (Module 2269)
+// Zarki Native Monochrome Palette (Zinc / OLED neutral surfaces with calm semantic accents)
 export { FONT_FAMILY };
+
 export const Colors = {
   light: {
-    background: "#F8FAF9",
-    surface0: "#F8FAF9",
+    background: "#FAFAFA",
+    surface0: "#FAFAFA",
     surface1: "#FFFFFF",
-    surface2: "#F0F4F2",
+    surface2: "#F4F4F5",
     card: "#FFFFFF",
-    cardBorder: "#E2E8E5",
-    primary: "#508A59",
-    primaryLight: "#3D6B44",
-    primaryPressed: "#3E6E46",
-    primarySoft: "#508A591A",
-    accent: "#508A59",
-    accentSoft: "#508A591A",
-    text: "#111827",
-    textSecondary: "#4B5563",
-    textMuted: "#9CA3AF",
-    placeholder: "#9CA3AF",
-    success: "#508A59",
-    successSoft: "#508A591A",
-    danger: "#EF4444",
+    cardBorder: "#E4E4E7",
+    cardBorderFocus: "#18181B",
+    primary: "#18181B",
+    primaryLight: "#3F3F46",
+    primaryPressed: "#27272A",
+    primarySoft: "#18181B12",
+    accent: "#18181B",
+    accentSoft: "#18181B12",
+    text: "#09090B",
+    textSecondary: "#52525B",
+    textMuted: "#A1A1AA",
+    placeholder: "#A1A1AA",
+    success: "#2F8F63",
+    successSoft: "#2F8F6318",
+    danger: "#D64545",
     dangerText: "#B91C1C",
     dangerSurface: "#FEE2E2",
     dangerSoft: "#FEE2E2",
-    info: "#0284C7",
-    warning: "#F59E0B",
+    info: "#52525B",
+    warning: "#B88635",
     warningSoft: "#FEF3C7",
     tabBar: "#FFFFFF",
-    tabInactive: "#6B7280",
-    divider: "#E5E7EB",
-    shadow: "#000000"
+    tabInactive: "#71717A",
+    divider: "#E4E4E7",
+    shadow: "#000000",
   },
   dark: {
-    background: "#0B0F0E", // Surface 0: Deep OLED canvas
-    surface0: "#0B0F0E",
-    surface1: "#151C1A",   // Surface 1: Cards & containers (improved contrast)
-    surface2: "#1D2724",   // Surface 2: Elevated modals & chips
-    card: "#151C1A",
-    cardBorder: "#24322E",
-    cardBorderFocus: "#508A59",
-    primary: "#508A59",
-    primaryLight: "#74B87E",
-    primaryPressed: "#43794B",
-    primarySoft: "#508A5930",
-    accent: "#508A59",
-    accentSoft: "#508A5930",
-    text: "#F9FAFB",
-    textSecondary: "#9EADA8",
-    textMuted: "#5C6E67",
-    placeholder: "#7C8E88",
-    success: "#508A59",
-    successSoft: "#508A5925",
-    danger: "#F87171",
-    dangerText: "#FCA5A5",
-    dangerSurface: "#3A181A",
-    dangerSoft: "#451A1A",
-    info: "#7DD3FC",
-    warning: "#FBBF24",
-    warningSoft: "#451A03",
-    tabBar: "#151C1A",
-    tabInactive: "#768782",
-    divider: "#1F2B27",
-    shadow: "#000000"
-  }
+    background: "#09090B",   // Surface 0: Calm OLED neutral near-black
+    surface0: "#09090B",
+    surface1: "#141416",     // Surface 1: Native dark charcoal cards
+    surface2: "#1F1F23",     // Surface 2: Elevated chips, pills, keypad keys
+    card: "#141416",
+    cardBorder: "#27272B",
+    cardBorderFocus: "#A1A1AA",
+    primary: "#3F3F46",      // Graphite primary (10.3:1 contrast with #FFFFFF)
+    primaryLight: "#E4E4E7", // Crisp silver-white for icons & highlights
+    primaryPressed: "#52525B",
+    primarySoft: "#FFFFFF14", // Subtle 8% white glass tint
+    accent: "#3F3F46",
+    accentSoft: "#FFFFFF14",
+    text: "#F4F4F5",         // Soft off-white (easy on eyes)
+    textSecondary: "#A1A1AA",
+    textMuted: "#71717A",
+    placeholder: "#71717A",
+    success: "#5EBA8A",      // Desaturated calm sage-emerald for positive cashflow
+    successSoft: "#17261F",
+    danger: "#E07070",       // Desaturated calm coral for expenses/debts
+    dangerText: "#F2A3A3",
+    dangerSurface: "#28191B",
+    dangerSoft: "#28191B",
+    info: "#D4D4D8",         // Neutral silver
+    warning: "#D4A759",      // Muted warm sand
+    warningSoft: "#2B2416",
+    tabBar: "#141416",
+    tabInactive: "#71717A",
+    divider: "#222226",
+    shadow: "#000000",
+  },
 };
 
 export const theme = Colors.dark;
@@ -139,4 +141,3 @@ export const radius = {
   xl: 22,
   pill: 999,
 } as const;
-

@@ -97,23 +97,33 @@ export const ScalePressable: React.FC<ScalePressableProps> = ({
   const sampleStyle = typeof style === 'function' ? style({ pressed: false }) : style;
   const flatSample = sampleStyle ? StyleSheet.flatten(sampleStyle) : undefined;
 
-  const wrapperFlex =
-    flatContainer?.flex === undefined && flatSample?.flex !== undefined
+  const wrapperLayout: ViewStyle = {
+    ...(flatContainer?.flex === undefined && flatSample?.flex !== undefined
       ? { flex: flatSample.flex }
-      : undefined;
+      : {}),
+    ...(flatContainer?.width === undefined && flatSample?.width !== undefined
+      ? { width: flatSample.width }
+      : {}),
+  };
   const shouldStripInnerFlex =
     flatContainer?.flex !== undefined || flatSample?.flex !== undefined;
+  const shouldNormalizeInnerWidth =
+    flatContainer?.width === undefined && flatSample?.width !== undefined;
 
-  // Move `flex` onto the outer Animated.View and clear it on the inner Pressable
-  // so Yoga doesn't treat `flex: 1` as `flexBasis: 0` vertically inside a column wrapper.
+  // Move `flex` and `width` onto the outer Animated.View so Yoga sizes the wrapper
+  // properly (prevents flexWrap grid items with percentage widths from collapsing).
   const resolveInnerStyle = (state: PressableStateCallbackType): StyleProp<ViewStyle> => {
     const resolved = typeof style === 'function' ? style(state) : style;
-    if (!shouldStripInnerFlex || !resolved) return resolved;
-    return [resolved, { flex: undefined }];
+    if ((!shouldStripInnerFlex && !shouldNormalizeInnerWidth) || !resolved) return resolved;
+    return [
+      resolved,
+      shouldStripInnerFlex ? { flex: undefined } : undefined,
+      shouldNormalizeInnerWidth ? { width: '100%' } : undefined,
+    ];
   };
 
   return (
-    <Animated.View style={[wrapperFlex, containerStyle, { opacity, transform: [{ scale }] }]}>
+    <Animated.View style={[wrapperLayout, containerStyle, { opacity, transform: [{ scale }] }]}>
       <Pressable
         {...rest}
         disabled={disabled}

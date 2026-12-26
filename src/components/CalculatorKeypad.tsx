@@ -22,6 +22,7 @@ export interface CalculatorKeypadProps {
   showPreview?: boolean;
   showFooterAction?: boolean;
   footerActionLabel?: string;
+  footerActionDisabled?: boolean;
   onFooterActionPress?: (value: number, currentStr: string) => void;
   onHidePress?: () => void;
 }
@@ -35,6 +36,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
   showPreview = true,
   showFooterAction = true,
   footerActionLabel = 'Done',
+  footerActionDisabled = false,
   onFooterActionPress,
   onHidePress,
 }) => {
@@ -232,11 +234,19 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
           pressScale={0.97}
           accessibilityRole="button"
           accessibilityLabel={footerActionLabel}
-          style={styles.footerButton}
+          accessibilityState={{ disabled: footerActionDisabled }}
+          style={[styles.footerButton, footerActionDisabled && styles.footerButtonDisabled]}
           android_ripple={{ color: 'rgba(255,255,255,0.15)' }}
           onPress={handleApply}
         >
-          <Text style={styles.footerButtonText}>{footerActionLabel}</Text>
+          <Text
+            style={[
+              styles.footerButtonText,
+              footerActionDisabled && styles.footerButtonTextDisabled,
+            ]}
+          >
+            {footerActionLabel}
+          </Text>
         </ScalePressable>
       )}
     </View>
@@ -382,5 +392,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.2,
+  },
+  footerButtonDisabled: {
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  footerButtonTextDisabled: {
+    color: theme.textSecondary,
   },
 });

@@ -1,6 +1,9 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  Animated,
+  Easing,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -34,6 +37,7 @@ import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { WalletAccountCard, WalletViewMode } from '../components/WalletAccountCard';
 import { theme, typography } from '../theme/colors';
+import { motionTokens, springs } from '../theme/motion';
 import { getInstitution, INSTITUTIONS_LIST, Institution } from '../domain/institutions';
 
 // Enable LayoutAnimation on Android legacy architecture without throwing New Architecture warning
@@ -54,6 +58,8 @@ interface WalletScreenProps {
   transactions: Transaction[];
   currency: string;
   fxRates?: Record<string, number>;
+  isBalanceHidden?: boolean;
+  onToggleBalanceHidden?: () => void;
   onOpenAddTransaction: (type?: 'expense' | 'income' | 'transfer', amount?: number) => void;
   onOpenChat?: () => void;
   onUpdateAccountBalance?: (accountId: string, newBalance: number) => void;
@@ -70,6 +76,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   transactions,
   currency,
   fxRates,
+  isBalanceHidden = false,
+  onToggleBalanceHidden,
   onOpenAddTransaction,
   onOpenChat,
   onUpdateAccountBalance,
@@ -82,9 +90,61 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const [period, setPeriod] = useState<'today' | 'month' | 'net'>('net');
   const [viewMode, setViewMode] = useState<WalletViewMode>('stack');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
-  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [expandedStacks, setExpandedStacks] = useState<Record<string, boolean>>({});
+  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
+
+  // Purposeful state-driven animation values (all honor reduceMotion)
+  const reduceMotionRef = useRef(false);
+  const hasMountedPeriodRef = useRef(false);
+  const hasMountedListRef = useRef(false);
+  const heroAnim = useRef(new Animated.Value(1)).current;
+  const listAnim = useRef(new Animated.Value(1)).current;
+  const barAnims = useRef(Array.from({ length: 7 }, () => new Animated.Value(0))).current;
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(enabled => {
+        reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!hasMountedPeriodRef.current) {
+      hasMountedPeriodRef.current = true;
+      return;
+    }
+    if (reduceMotionRef.current) {
+      heroAnim.setValue(1);
+      return;
+    }
+    heroAnim.setValue(0);
+    Animated.timing(heroAnim, {
+      toValue: 1,
+      duration: motionTokens.duration.normal,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [period, isBalanceHidden, heroAnim]);
+
+  useEffect(() => {
+    if (!hasMountedListRef.current) {
+      hasMountedListRef.current = true;
+      return;
+    }
+    if (reduceMotionRef.current) {
+      listAnim.setValue(1);
+      return;
+    }
+    listAnim.setValue(0);
+    Animated.timing(listAnim, {
+      toValue: 1,
+      duration: motionTokens.duration.normal,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [viewMode, categoryFilter, listAnim]);
 
   // Edit Account Sheet State
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
@@ -182,7 +242,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       balance: balanceNum,
       currency: currency,
       includeInNetBalance: true,
-      color: selectedInstitution?.color || '#508A59',
+      color: selectedInstitution?.color || theme.primary,
       icon: selectedInstitution?.category === 'wallet' ? 'phone-portrait-outline' : 'business-outline',
       institutionId: selectedInstitution?.id,
       cardVariant: newAccountVariant.trim() || undefined,
@@ -243,7 +303,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     const dayKey = shiftLocalDate(todayStr, -(6 - i));
     const [y, m, dayNum] = dayKey.split('-').map(Number);
     const d = new Date(y, m - 1, dayNum);
-    const dayName = d.toLocaleDateString('en-US', { weekday: 'narrow' });
+    const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
     const amount = transactions
       .filter(t => t.type === 'expense' && t.date === dayKey)
       .reduce((s, t) => s + t.amount, 0);
@@ -251,6 +311,43 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   });
 
   const maxBar = Math.max(...last7Days.map(d => d.amount), 50);
+  const total7DaySpend = last7Days.reduce((s, d) => s + d.amount, 0);
+  const barSignature = last7Days.map(d => d.amount).join(',');
+
+  useEffect(() => {
+    if (reduceMotionRef.current) {
+      barAnims.forEach(anim => anim.setValue(1));
+      return;
+    }
+    barAnims.forEach(anim => anim.setValue(0));
+    Animated.stagger(
+      35,
+      barAnims.map(anim =>
+        Animated.spring(anim, {
+          toValue: 1,
+          ...springs.gentle,
+          useNativeDriver: true,
+        })
+      )
+    ).start();
+  }, [barSignature, barAnims]);
+
+  const heroOpacity = heroAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 1],
+  });
+  const heroTranslateY = heroAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, 0],
+  });
+  const listOpacity = listAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.5, 1],
+  });
+  const listTranslateY = listAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, 0],
+  });
 
   const activeAccounts = useMemo(() => accounts.filter(a => !a.archivedAt), [accounts]);
   const archivedAccounts = useMemo(() => accounts.filter(a => Boolean(a.archivedAt)), [accounts]);
@@ -316,7 +413,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       key: 'cash',
       filterKey: 'cash' as CategoryFilter,
       title: 'Cash',
-      dotColor: '#508A59',
+      dotColor: theme.primary,
       items: grouped.cash,
       isCredit: false,
     },
@@ -425,7 +522,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               accessibilityLabel={isBalanceHidden ? 'Show balances' : 'Hide balances'}
               hitSlop={10}
               style={styles.privacyEyeBtn}
-              onPress={() => setIsBalanceHidden(prev => !prev)}
+              onPress={() => onToggleBalanceHidden?.()}
             >
               <Ionicons
                 name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
@@ -435,71 +532,133 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
             </ScalePressable>
           </View>
 
-          <Text style={styles.metricLabel}>
-            {period === 'net' ? 'Total Net Worth' : period === 'month' ? 'Month Net Cash Flow' : 'Today Net Cash Flow'}
-          </Text>
+          <Animated.View
+            style={{
+              opacity: heroOpacity,
+              transform: [{ translateY: heroTranslateY }],
+            }}
+          >
+            <Text style={styles.metricLabel}>
+              {period === 'net' ? 'Total Net Worth' : period === 'month' ? 'Month Net Cash Flow' : 'Today Net Cash Flow'}
+            </Text>
 
-          <Text style={styles.metricBigAmount} numberOfLines={1} adjustsFontSizeToFit>
-            {period === 'net'
-              ? formatMaybeMasked(netWorth)
-              : period === 'month'
-              ? formatMaybeMasked(netCashflowMonth)
-              : formatMaybeMasked(netCashflowToday)}
-          </Text>
+            <Text style={styles.metricBigAmount} numberOfLines={1} adjustsFontSizeToFit>
+              {period === 'net'
+                ? formatMaybeMasked(netWorth)
+                : period === 'month'
+                ? formatMaybeMasked(netCashflowMonth)
+                : formatMaybeMasked(netCashflowToday)}
+            </Text>
 
-          {/* Dual Inflow/Outflow or Assets/Liabilities Indicators */}
-          <View style={styles.metricSubRow}>
-            <View style={[styles.submetricPill, { backgroundColor: '#13231B' }]}>
-              <Ionicons name="arrow-down" size={13} color={theme.success} />
-              <Text style={[styles.submetricText, { color: theme.success }]}>
-                {period === 'net'
-                  ? `Assets: ${formatMaybeMasked(totalAssets)}`
-                  : `In: ${formatMaybeMasked(period === 'month' ? incomeMonth : incomeToday)}`}
-              </Text>
+            {/* Dual Inflow/Outflow or Assets/Liabilities Indicators */}
+            <View style={styles.metricSubRow}>
+              <View style={[styles.submetricPill, { backgroundColor: theme.surface2 }]}>
+                <Ionicons
+                  name={period === 'net' ? 'trending-up' : 'arrow-down'}
+                  size={13}
+                  color={theme.success}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
+                <Text style={[styles.submetricText, { color: theme.text }]}>
+                  {period === 'net'
+                    ? `Assets: ${formatMaybeMasked(totalAssets)}`
+                    : `In: ${formatMaybeMasked(period === 'month' ? incomeMonth : incomeToday)}`}
+                </Text>
+              </View>
+
+              <View style={[styles.submetricPill, { backgroundColor: theme.surface2 }]}>
+                <Ionicons
+                  name={period === 'net' ? 'trending-down' : 'arrow-up'}
+                  size={13}
+                  color={theme.danger}
+                  accessible={false}
+                  importantForAccessibility="no"
+                />
+                <Text style={[styles.submetricText, { color: theme.textSecondary }]}>
+                  {period === 'net'
+                    ? `Debts: ${formatMaybeMasked(totalLiabilities)}`
+                    : `Out: ${formatMaybeMasked(period === 'month' ? spentMonth : spentToday)}`}
+                </Text>
+              </View>
             </View>
-
-            <View style={[styles.submetricPill, { backgroundColor: '#2C1717' }]}>
-              <Ionicons name="arrow-up" size={13} color={theme.danger} />
-              <Text style={[styles.submetricText, { color: theme.danger }]}>
-                {period === 'net'
-                  ? `Debts: ${formatMaybeMasked(totalLiabilities)}`
-                  : `Out: ${formatMaybeMasked(period === 'month' ? spentMonth : spentToday)}`}
-              </Text>
-            </View>
-          </View>
+          </Animated.View>
         </View>
 
-        {/* 7-Day Mini Chart Card */}
+        {/* 7-Day Mini Chart Card (tap any bar to inspect that day) */}
         <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>7-Day Activity</Text>
+          <View style={styles.chartHeaderRow}>
+            <Text style={styles.chartTitle}>7-Day Activity</Text>
+            <Text style={styles.chartTotalText}>
+              {selectedBarIndex !== null
+                ? `${last7Days[selectedBarIndex].dayName} · ${formatMaybeMasked(last7Days[selectedBarIndex].amount)}`
+                : total7DaySpend > 0
+                ? `${formatMaybeMasked(total7DaySpend)} spent`
+                : 'No spend yet'}
+            </Text>
+          </View>
           <View style={styles.chartBars}>
             {last7Days.map((bar, idx) => {
-              const heightPercent = Math.max(8, Math.round((bar.amount / maxBar) * 44));
+              const hasSpend = bar.amount > 0;
+              const heightPercent = hasSpend
+                ? Math.max(10, Math.round((bar.amount / maxBar) * 44))
+                : 6;
               const isToday = idx === 6;
+              const isSelected = selectedBarIndex === idx;
+              const barScaleY = barAnims[idx].interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.15, 1],
+              });
+              const barTranslateY = barAnims[idx].interpolate({
+                inputRange: [0, 1],
+                outputRange: [heightPercent * 0.42, 0],
+              });
               return (
-                <View key={idx} style={styles.barWrap}>
+                <Pressable
+                  key={idx}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${bar.dayName}, ${formatMaybeMasked(bar.amount)} spent`}
+                  accessibilityState={{ selected: isSelected }}
+                  style={styles.barWrap}
+                  onPress={() => setSelectedBarIndex(prev => (prev === idx ? null : idx))}
+                >
                   <View style={styles.barTrack}>
-                    <View
+                    <Animated.View
                       style={[
                         styles.barFill,
                         {
                           height: heightPercent,
-                          backgroundColor: isToday ? theme.primary : '#22322C',
+                          backgroundColor: isSelected
+                            ? '#FFFFFF'
+                            : isToday
+                            ? '#D4D4D8'
+                            : hasSpend
+                            ? '#52525B'
+                            : theme.surface2,
+                          transform: [{ translateY: barTranslateY }, { scaleY: barScaleY }],
                         },
                       ]}
                     />
                   </View>
-                  <Text style={[styles.barLabel, isToday && { color: theme.primary, fontWeight: '800' }]}>
+                  <Text
+                    style={[
+                      styles.barLabel,
+                      (isToday || isSelected) && {
+                        color: isSelected ? theme.text : theme.primaryLight,
+                        fontWeight: '800',
+                      },
+                    ]}
+                  >
                     {bar.dayName}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
         </View>
       </View>
 
-      {/* Quick Action Pills */}
+      {/* Quick Action Pills (inline glyph + label, no nested icon boxes) */}
       <View style={styles.quickActionsContainer}>
         <ScrollView
           horizontal
@@ -507,68 +666,94 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           contentContainerStyle={styles.quickActionsScroll}
         >
           <ScalePressable
-            pressScale={0.94}
+            pressScale={0.95}
+            accessibilityRole="button"
+            accessibilityLabel="Add expense"
             style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('expense')}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: '#451A1A' }]}>
-              <Ionicons name="arrow-down" size={18} color="#F87171" />
-            </View>
+            <Ionicons
+              name="arrow-down"
+              size={16}
+              color={theme.danger}
+              accessible={false}
+              importantForAccessibility="no"
+            />
             <Text style={styles.actionPillLabel} numberOfLines={1}>Expense</Text>
           </ScalePressable>
 
           <ScalePressable
-            pressScale={0.94}
+            pressScale={0.95}
+            accessibilityRole="button"
+            accessibilityLabel="Add income"
             style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('income')}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: theme.primarySoft }]}>
-              <Ionicons name="arrow-up" size={18} color={theme.primary} />
-            </View>
+            <Ionicons
+              name="arrow-up"
+              size={16}
+              color={theme.success}
+              accessible={false}
+              importantForAccessibility="no"
+            />
             <Text style={styles.actionPillLabel} numberOfLines={1}>Income</Text>
           </ScalePressable>
 
           <ScalePressable
-            pressScale={0.94}
+            pressScale={0.95}
+            accessibilityRole="button"
+            accessibilityLabel="Add transfer"
             style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => onOpenAddTransaction('transfer')}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: '#1A293B' }]}>
-              <Ionicons name="swap-horizontal" size={18} color="#38BDF8" />
-            </View>
+            <Ionicons
+              name="swap-horizontal"
+              size={16}
+              color={theme.textSecondary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
             <Text style={styles.actionPillLabel} numberOfLines={1}>Transfer</Text>
           </ScalePressable>
 
           <ScalePressable
-            pressScale={0.94}
+            pressScale={0.95}
             accessibilityRole="button"
             accessibilityLabel="Calculator"
             style={styles.actionPill}
             android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
             onPress={() => setIsStandaloneCalculatorOpen(true)}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: '#162C20' }]}>
-              <Ionicons name="calculator-outline" size={18} color={theme.primaryLight} />
-            </View>
+            <Ionicons
+              name="calculator-outline"
+              size={16}
+              color={theme.textSecondary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
             <Text style={styles.actionPillLabel} numberOfLines={1}>Calculator</Text>
           </ScalePressable>
 
           {onOpenChat && (
             <ScalePressable
-              pressScale={0.94}
+              pressScale={0.95}
               accessibilityRole="button"
               accessibilityLabel="AI Chat"
               style={styles.actionPill}
               android_ripple={{ color: 'rgba(255, 255, 255, 0.08)', borderless: false }}
               onPress={onOpenChat}
             >
-              <View style={[styles.actionIconBox, { backgroundColor: '#2B1A3F' }]}>
-                <Ionicons name="chatbubble-ellipses-outline" size={18} color="#C084FC" />
-              </View>
-              <Text style={styles.actionPillLabel} numberOfLines={1}>AI Chat</Text>
+              <Ionicons
+                name="chatbubble-ellipses-outline"
+                size={16}
+                color={theme.textSecondary}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+              <Text style={styles.actionPillLabel} numberOfLines={1}>Chat</Text>
             </ScalePressable>
           )}
         </ScrollView>
@@ -642,6 +827,12 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
       </View>
 
       {/* Account Groups */}
+      <Animated.View
+        style={{
+          opacity: listOpacity,
+          transform: [{ translateY: listTranslateY }],
+        }}
+      >
       {sectionsToRender.map(sec => {
         const isCollapsed = Boolean(collapsedSections[sec.key]);
         const isExpandedDeck = Boolean(expandedStacks[sec.key]);
@@ -707,6 +898,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
           </View>
         );
       })}
+      </Animated.View>
 
       {/* Collapsed Archived Accounts Disclosure */}
       {archivedAccounts.length > 0 && (
@@ -728,17 +920,20 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
               color={theme.textSecondary}
             />
           </Pressable>
-          {showArchived &&
-            archivedAccounts.map((account, idx) => (
-              <WalletAccountCard
-                key={account.id}
-                account={account}
-                viewMode={viewMode === 'stack' ? 'banner' : viewMode}
-                isBalanceHidden={isBalanceHidden}
-                index={idx}
-                onPress={() => openAccountEditor(account)}
-              />
-            ))}
+          {showArchived && (
+            <View style={viewMode === 'grid' ? styles.gridSectionWrap : undefined}>
+              {archivedAccounts.map((account, idx) => (
+                <WalletAccountCard
+                  key={account.id}
+                  account={account}
+                  viewMode={viewMode === 'stack' ? 'banner' : viewMode}
+                  isBalanceHidden={isBalanceHidden}
+                  index={idx}
+                  onPress={() => openAccountEditor(account)}
+                />
+              ))}
+            </View>
+          )}
         </View>
       )}
 
@@ -1211,27 +1406,34 @@ const styles = StyleSheet.create({
   },
   periodRow: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: theme.surface2,
+    borderRadius: 14,
+    padding: 3,
+    gap: 2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
   privacyEyeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   periodChip: {
-    minHeight: 40,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: theme.surface2,
+    minHeight: 34,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
   },
   periodChipActive: {
-    backgroundColor: theme.primaryPressed,
+    backgroundColor: theme.primary,
   },
   chipPressed: {
     opacity: 0.75,
@@ -1287,6 +1489,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.cardBorder,
   },
+  chartHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
   chartTitle: {
     color: theme.textSecondary,
     fontSize: 12,
@@ -1294,7 +1502,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 12,
+  },
+  chartTotalText: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   chartBars: {
     flexDirection: 'row',
@@ -1321,32 +1534,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   quickActionsContainer: {
-    marginBottom: 18,
+    marginBottom: 14,
   },
   quickActionsScroll: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
     paddingRight: 8,
   },
   actionPill: {
-    width: 78,
+    flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 42,
     backgroundColor: theme.surface1,
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    gap: 7,
-  },
-  actionIconBox: {
-    width: 40,
-    height: 40,
     borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    gap: 7,
   },
   actionPillLabel: {
     color: theme.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
 
@@ -1366,8 +1575,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   walletFilterChipActive: {
-    backgroundColor: '#F3E5D8',
-    borderColor: '#F3E5D8',
+    backgroundColor: theme.text,
+    borderColor: theme.text,
   },
   walletFilterChipText: {
     color: theme.textSecondary,
@@ -1375,7 +1584,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   walletFilterChipTextActive: {
-    color: '#141715',
+    color: theme.background,
   },
   viewToolbarRow: {
     flexDirection: 'row',

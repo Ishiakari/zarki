@@ -17,6 +17,7 @@ import {
 } from '../domain/institutions';
 import { ScalePressable } from './ScalePressable';
 import { Text } from './Typography';
+import { theme } from '../theme/colors';
 
 export type WalletViewMode = 'stack' | 'banner' | 'grid' | 'compact';
 
@@ -121,11 +122,11 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
       <ScalePressable
         pressScale={0.98}
         onPress={onPress}
-        style={[
-          styles.photoCardOuter,
+        containerStyle={[
           viewMode === 'stack' && index > 0 && { marginTop: isExpandedStack ? 10 : -98 },
           viewMode === 'stack' && { zIndex: index + 1 },
         ]}
+        style={styles.photoCardOuter}
       >
         <ImageBackground
           source={{ uri: account.backgroundImageUri! }}
@@ -181,10 +182,12 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
       <ScalePressable
         pressScale={0.985}
         onPress={onPress}
-        style={[
-          styles.stackCardOuter,
+        containerStyle={[
           index > 0 && { marginTop: isExpandedStack ? 10 : -96 },
           { zIndex: index + 1 },
+        ]}
+        style={[
+          styles.stackCardOuter,
           isLastInStack ? styles.stackCardLastShadow : styles.stackCardStackedShadow,
         ]}
       >
@@ -267,7 +270,12 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
       cardTheme.bannerTextColor === '#12151C' || cardTheme.bannerTextColor === '#0A1318';
 
     return (
-      <ScalePressable pressScale={0.96} onPress={onPress} style={styles.gridCardOuter}>
+      <ScalePressable
+        pressScale={0.96}
+        onPress={onPress}
+        containerStyle={styles.gridCardContainer}
+        style={styles.gridCardOuter}
+      >
         <LinearGradient
           colors={cardTheme.bannerGradient}
           start={{ x: 0, y: 0 }}
@@ -328,7 +336,7 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
           <Text style={[styles.compactBalance, isCredit && account.balance > 0 && { color: '#F87171' }]}>
             {displayBalance}
           </Text>
-          <Ionicons name="chevron-forward" size={14} color="#5C6E67" />
+          <Ionicons name="chevron-forward" size={14} color={theme.textMuted} />
         </View>
       </ScalePressable>
     );
@@ -653,11 +661,14 @@ const styles = StyleSheet.create({
   },
 
   /* 3. Grid 2x2 Mode */
-  gridCardOuter: {
+  gridCardContainer: {
     width: '48.2%',
-    height: 124,
-    borderRadius: 20,
     marginBottom: 10,
+  },
+  gridCardOuter: {
+    width: '100%',
+    height: 132,
+    borderRadius: 20,
     overflow: 'hidden',
   },
   gridCardSurface: {
@@ -666,7 +677,7 @@ const styles = StyleSheet.create({
     padding: 14,
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   gridTopRow: {
     flexDirection: 'row',
@@ -674,23 +685,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   gridBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   gridLogo: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
   },
   gridBottomCol: {
-    gap: 1,
+    gap: 2,
   },
   gridTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     letterSpacing: -0.2,
   },
@@ -699,15 +710,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   gridBalance: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
-    marginTop: 3,
+    marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
 
   /* 4. Compact List Mode */
   compactCard: {
-    backgroundColor: '#151C1A',
+    backgroundColor: theme.surface1,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -734,12 +747,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   compactTitle: {
-    color: '#F9FAFB',
+    color: theme.text,
     fontSize: 14,
     fontWeight: '700',
   },
   compactSub: {
-    color: '#9EADA8',
+    color: theme.textSecondary,
     fontSize: 11,
     marginTop: 1,
   },
@@ -749,7 +762,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   compactBalance: {
-    color: '#F9FAFB',
+    color: theme.text,
     fontSize: 15,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],

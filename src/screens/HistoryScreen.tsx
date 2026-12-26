@@ -1,6 +1,9 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +17,7 @@ import { Account, Category, Transaction, TransactionType } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { formatRelativeDateLabel } from '../domain/dateUtils';
 import { theme, typography } from '../theme/colors';
+import { motionTokens } from '../theme/motion';
 
 type HistoryFilter = 'all' | TransactionType;
 
@@ -61,6 +65,45 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<HistoryFilter>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
+
+  const reduceMotionRef = useRef(false);
+  const hasMountedFilterRef = useRef(false);
+  const listAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(enabled => {
+        reduceMotionRef.current = enabled;
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!hasMountedFilterRef.current) {
+      hasMountedFilterRef.current = true;
+      return;
+    }
+    if (reduceMotionRef.current) {
+      listAnim.setValue(1);
+      return;
+    }
+    listAnim.setValue(0);
+    Animated.timing(listAnim, {
+      toValue: 1,
+      duration: motionTokens.duration.fast,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [typeFilter, accountFilter, listAnim]);
+
+  const listOpacity = listAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
+  const listTranslateY = listAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [6, 0],
+  });
 
   const categoryMap = useMemo(
     () => new Map(categories.map(c => [c.id, c])),
@@ -365,18 +408,30 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
       {transactions.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Ionicons name="receipt-outline" size={30} color={theme.textSecondary} />
+          <View style={styles.emptyHeadingRow}>
+            <Ionicons
+              name="receipt-outline"
+              size={20}
+              color={theme.textSecondary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text style={styles.emptyTitle}>No Transactions Yet</Text>
           </View>
-          <Text style={styles.emptyTitle}>No Transactions Yet</Text>
           <Text style={styles.emptyText}>Tap + below to record your first entry.</Text>
         </View>
       ) : listItems.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <Ionicons name="search-outline" size={28} color={theme.textSecondary} />
+          <View style={styles.emptyHeadingRow}>
+            <Ionicons
+              name="search-outline"
+              size={20}
+              color={theme.textSecondary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+            <Text style={styles.emptyTitle}>No Matching Entries</Text>
           </View>
-          <Text style={styles.emptyTitle}>No Matching Entries</Text>
           <Text style={styles.emptyText}>Try a different search or clear active filters.</Text>
           {hasActiveFilters && (
             <ScalePressable
@@ -394,14 +449,22 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           )}
         </View>
       ) : (
-        <FlashList
-          data={listItems}
-          renderItem={renderItem}
-          keyExtractor={item => item.id}
-          getItemType={item => item.kind}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 110 }]}
-        />
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: listOpacity,
+            transform: [{ translateY: listTranslateY }],
+          }}
+        >
+          <FlashList
+            data={listItems}
+            renderItem={renderItem}
+            keyExtractor={item => item.id}
+            getItemType={item => item.kind}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + 110 }]}
+          />
+        </Animated.View>
       )}
     </View>
   );
@@ -575,20 +638,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingBottom: 80,
   },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.surface1,
+  emptyHeadingRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+    gap: 8,
+    marginBottom: 6,
   },
   emptyTitle: {
     color: theme.text,
     fontSize: 17,
     fontWeight: '700',
-    marginBottom: 6,
   },
   emptyText: {
     color: theme.textSecondary,

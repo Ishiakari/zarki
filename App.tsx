@@ -70,6 +70,7 @@ function AppContent() {
     updateBudgetRuleConfig,
     updateProfile,
     updateFxRates,
+    toggleBalanceHidden,
     importFinanceData,
     resetAllData,
   } = useFinanceStore();
@@ -223,6 +224,8 @@ function AppContent() {
             transactions={state.transactions}
             currency={state.preferredCurrency}
             fxRates={state.fxRates}
+            isBalanceHidden={Boolean(state.isBalanceHidden)}
+            onToggleBalanceHidden={toggleBalanceHidden}
             onOpenAddTransaction={handleOpenAdd}
             onOpenChat={() => setIsChatOpen(true)}
             onUpdateAccountBalance={updateAccountBalance}
@@ -320,7 +323,7 @@ function AppContent() {
               <Ionicons
                 name={activeTab === 'wallet' ? 'wallet' : 'wallet-outline'}
                 size={20}
-                color={activeTab === 'wallet' ? theme.primary : theme.textSecondary}
+                color={activeTab === 'wallet' ? theme.text : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'wallet' && styles.tabLabelActive]}>Wallet</Text>
             </ScalePressable>
@@ -338,7 +341,7 @@ function AppContent() {
               <Ionicons
                 name={activeTab === 'history' ? 'receipt' : 'receipt-outline'}
                 size={20}
-                color={activeTab === 'history' ? theme.primary : theme.textSecondary}
+                color={activeTab === 'history' ? theme.text : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'history' && styles.tabLabelActive]}>History</Text>
             </ScalePressable>
@@ -356,7 +359,7 @@ function AppContent() {
               <Ionicons
                 name={activeTab === 'plan' ? 'compass' : 'compass-outline'}
                 size={20}
-                color={activeTab === 'plan' ? theme.primary : theme.textSecondary}
+                color={activeTab === 'plan' ? theme.text : theme.textSecondary}
               />
               <Text style={[styles.tabLabel, activeTab === 'plan' && styles.tabLabelActive]}>Plan</Text>
             </ScalePressable>
@@ -366,10 +369,10 @@ function AppContent() {
           <ScalePressable
             pressScale={0.9}
             style={styles.floatingAddButton}
-            android_ripple={{ color: 'rgba(255, 255, 255, 0.25)', borderless: true, radius: 29 }}
+            android_ripple={{ color: 'rgba(0, 0, 0, 0.16)', borderless: true, radius: 29 }}
             onPress={() => handleOpenAdd('expense')}
           >
-            <Ionicons name="add" size={30} color="#FFFFFF" />
+            <Ionicons name="add" size={30} color={theme.background} />
           </ScalePressable>
         </View>
       </View>
@@ -554,16 +557,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   tabLabelActive: {
-    color: theme.primary,
+    color: theme.text,
   },
   floatingAddButton: {
     width: 58,
     height: 58,
     borderRadius: 24,
-    backgroundColor: theme.primary,
+    backgroundColor: theme.text,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: theme.primary,
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.45,
     shadowRadius: 14,

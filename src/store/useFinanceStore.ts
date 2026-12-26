@@ -536,6 +536,13 @@ export function useFinanceStore() {
     }));
   }, [updateStateAndPersist]);
 
+  const toggleBalanceHidden = useCallback(() => {
+    updateStateAndPersist(prev => ({
+      ...prev,
+      isBalanceHidden: !prev.isBalanceHidden,
+    }));
+  }, [updateStateAndPersist]);
+
   const resetAllData = useCallback(async () => {
     await clearAllFinanceData();
     setState(INITIAL_STATE);
@@ -602,6 +609,7 @@ export function useFinanceStore() {
     updateBudgetRuleConfig,
     updateProfile,
     updateFxRates,
+    toggleBalanceHidden,
     importFinanceData,
     resetAllData,
   };

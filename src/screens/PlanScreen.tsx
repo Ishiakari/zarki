@@ -266,7 +266,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
         targetAmount: val,
         currentAmount: 0,
         targetDate: goalTargetDate.trim() || undefined,
-        color: '#508A59',
+        color: theme.primary,
       });
       setGoalModalOpen(false);
       setIsNewGoalKeypadOpen(false);

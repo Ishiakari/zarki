@@ -9,6 +9,7 @@ let memoryCacheState: FinanceState | null = null;
 export const INITIAL_STATE: FinanceState = {
   preferredCurrency: 'PHP',
   preferredName: '',
+  isBalanceHidden: false,
   accounts: [
     {
       id: 'acc_cash',
@@ -17,7 +18,7 @@ export const INITIAL_STATE: FinanceState = {
       balance: 0.00,
       currency: 'PHP',
       includeInNetBalance: true,
-      color: '#508A59',
+      color: '#358AC9',
       icon: 'cash-outline',
     },
     {
@@ -68,7 +69,7 @@ export const INITIAL_STATE: FinanceState = {
   transactions: [],
   categories: [
     // Expense Categories with default 50/30/20 classifications
-    { id: 'cat_groceries', label: 'Groceries & Market', icon: 'cart-outline', color: '#508A59', kind: 'expense', classification: 'needs' },
+    { id: 'cat_groceries', label: 'Groceries & Market', icon: 'cart-outline', color: '#358AC9', kind: 'expense', classification: 'needs' },
     { id: 'cat_dining', label: 'Dining & Takeout', icon: 'restaurant-outline', color: '#F59E0B', kind: 'expense', classification: 'wants' },
     { id: 'cat_coffee', label: 'Coffee & Drinks', icon: 'cafe-outline', color: '#D97706', kind: 'expense', classification: 'wants' },
     { id: 'cat_transport', label: 'Commute & Gas', icon: 'car-outline', color: '#3B82F6', kind: 'expense', classification: 'needs' },
@@ -77,7 +78,7 @@ export const INITIAL_STATE: FinanceState = {
     { id: 'cat_housing', label: 'Rent & Mortgage', icon: 'home-outline', color: '#8B5CF6', kind: 'expense', classification: 'needs' },
     { id: 'cat_shopping', label: 'Shopping & E-Commerce', icon: 'bag-handle-outline', color: '#EC4899', kind: 'expense', classification: 'wants' },
     { id: 'cat_healthcare', label: 'Medicine & Health', icon: 'medkit-outline', color: '#10B981', kind: 'expense', classification: 'needs' },
-    { id: 'cat_personal', label: 'Personal Care', icon: 'sparkles-outline', color: '#F472B6', kind: 'expense', classification: 'wants' },
+    { id: 'cat_personal', label: 'Personal Care', icon: 'cut-outline', color: '#F472B6', kind: 'expense', classification: 'wants' },
     { id: 'cat_entertainment', label: 'Entertainment & Subs', icon: 'film-outline', color: '#A855F7', kind: 'expense', classification: 'wants' },
     { id: 'cat_education', label: 'Tuition & Books', icon: 'school-outline', color: '#2563EB', kind: 'expense', classification: 'needs' },
     { id: 'cat_family', label: 'Family & Padala', icon: 'people-outline', color: '#14B8A6', kind: 'expense', classification: 'needs' },
@@ -85,7 +86,7 @@ export const INITIAL_STATE: FinanceState = {
     { id: 'cat_pets', label: 'Pet Care', icon: 'paw-outline', color: '#FB923C', kind: 'expense', classification: 'wants' },
 
     // Income Categories
-    { id: 'cat_salary', label: 'Primary Salary', icon: 'cash-outline', color: '#508A59', kind: 'income' },
+    { id: 'cat_salary', label: 'Primary Salary', icon: 'cash-outline', color: '#4EA898', kind: 'income' },
     { id: 'cat_freelance', label: 'Freelance & Side Hustle', icon: 'laptop-outline', color: '#06B6D4', kind: 'income' },
     { id: 'cat_business', label: 'Business & Sales', icon: 'storefront-outline', color: '#10B981', kind: 'income' },
     { id: 'cat_investments', label: 'Dividends & Interest', icon: 'trending-up-outline', color: '#8B5CF6', kind: 'income' },

@@ -8,74 +8,70 @@ import {
   StyleProp,
   ViewStyle,
 } from 'react-native';
+import { motionTokens } from '../theme/motion';
 
 const MASCOT_IMAGE = require('../../assets/images/mascot.png');
 
 interface ZarkiMascotProps {
   /** Square display size in dp. */
   size?: number;
-  /** Enables a gentle floating bounce (honors OS reduce-motion settings). */
+  /** Enables a one-shot entrance settle tied to loading/mount state (no idle bounce loop). */
   animated?: boolean;
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
 }
 
-/** Renders the Zarki wallet mascot logo, optionally with a gentle idle float. */
+/** Renders the Zarki wallet mascot brand mark. */
 export const ZarkiMascot: React.FC<ZarkiMascotProps> = ({
   size = 48,
   animated = false,
   style,
   imageStyle,
 }) => {
-  const translateY = useRef(new Animated.Value(0)).current;
+  const entrance = useRef(new Animated.Value(animated ? 0 : 1)).current;
 
   useEffect(() => {
     if (!animated) {
-      translateY.setValue(0);
+      entrance.setValue(1);
       return;
     }
 
     let isMounted = true;
-    let loop: Animated.CompositeAnimation | null = null;
-
     AccessibilityInfo.isReduceMotionEnabled()
       .then(reduceMotion => {
-        if (!isMounted || reduceMotion) return;
-
-        loop = Animated.loop(
-          Animated.sequence([
-            Animated.timing(translateY, {
-              toValue: -5,
-              duration: 1300,
-              easing: Easing.inOut(Easing.sin),
-              useNativeDriver: true,
-            }),
-            Animated.timing(translateY, {
-              toValue: 0,
-              duration: 1300,
-              easing: Easing.inOut(Easing.sin),
-              useNativeDriver: true,
-            }),
-          ])
-        );
-        loop.start();
+        if (!isMounted) return;
+        if (reduceMotion) {
+          entrance.setValue(1);
+          return;
+        }
+        Animated.timing(entrance, {
+          toValue: 1,
+          duration: motionTokens.duration.normal,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
       })
       .catch(() => {
-        // Ignore accessibility query failures on unsupported runtimes.
+        if (isMounted) entrance.setValue(1);
       });
 
     return () => {
       isMounted = false;
-      loop?.stop();
     };
-  }, [animated, translateY]);
+  }, [animated, entrance]);
+
+  const scale = entrance.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.92, 1],
+  });
 
   return (
     <Animated.View
       accessible={false}
+      importantForAccessibility="no-hide-descendants"
       style={[
         { width: size, height: size, alignItems: 'center', justifyContent: 'center' },
-        animated && { transform: [{ translateY }] },
+        animated && { opacity: entrance, transform: [{ scale }] },
         style,
       ]}
     >
