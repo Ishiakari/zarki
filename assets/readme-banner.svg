@@ -1,126 +1,128 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220" role="img" aria-label="Zarki — offline-first personal finance journal">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" width="800" height="220" role="img" aria-labelledby="zarki-banner-title">
+  <title id="zarki-banner-title">Zarki — a quiet little offline money journal</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#151C1A"/>
-      <stop offset="100%" stop-color="#0B0F0E"/>
-    </linearGradient>
-    <linearGradient id="pouch" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#66A670"/>
-      <stop offset="100%" stop-color="#457A4D"/>
-    </linearGradient>
-    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+      <stop offset="0%" stop-color="#141416"/>
+      <stop offset="100%" stop-color="#09090B"/>
     </linearGradient>
   </defs>
 
-  <!-- Card -->
-  <rect x="4" y="4" width="792" height="212" rx="28" fill="url(#bg)" stroke="#24322E" stroke-width="2"/>
+  <!-- Card frame -->
+  <rect x="4" y="4" width="792" height="212" rx="28" fill="url(#bg)" stroke="#27272B" stroke-width="2"/>
 
-  <!-- Soft ambient glow -->
-  <circle cx="150" cy="115" r="78" fill="#508A59" opacity="0.12">
-    <animate attributeName="opacity" values="0.09;0.17;0.09" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4s" repeatCount="indefinite"/>
-    <animate attributeName="r" values="75;82;75" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4s" repeatCount="indefinite"/>
-  </circle>
-
-  <!-- Ground shadow -->
-  <ellipse cx="150" cy="165" rx="44" ry="6" fill="#000000" opacity="0.35">
-    <animate attributeName="rx" values="44;38;44" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.8s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.38;0.24;0.38" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.8s" repeatCount="indefinite"/>
-  </ellipse>
-
-  <!-- Twinkling sparkles & floating dots -->
-  <g>
-    <animateTransform attributeName="transform" type="rotate" values="-8 76 73;12 76 73;-8 76 73" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.6s" repeatCount="indefinite"/>
-    <path d="M 76 62 L 79 70 L 87 73 L 79 76 L 76 84 L 73 76 L 65 73 L 73 70 Z" fill="#FBBF24" opacity="0.75">
-      <animate attributeName="opacity" values="0.35;0.95;0.35" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.6s" repeatCount="indefinite"/>
-    </path>
+  <!-- Subtle ledger hairlines on right -->
+  <g aria-hidden="true" stroke="#27272B" stroke-width="1" opacity="0.65">
+    <line x1="628" y1="54" x2="752" y2="54"/>
+    <line x1="652" y1="86" x2="752" y2="86"/>
+    <line x1="676" y1="118" x2="752" y2="118"/>
+    <line x1="640" y1="150" x2="752" y2="150"/>
   </g>
 
-  <circle cx="232" cy="64" r="3.5" fill="#6BA874" opacity="0.6">
-    <animate attributeName="cy" values="64;59;64" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.4s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.35;0.75;0.35" keyTimes="0;0.5;1" dur="3.4s" repeatCount="indefinite"/>
-  </circle>
-
-  <circle cx="720" cy="58" r="4" fill="#508A59" opacity="0.45">
-    <animate attributeName="cy" values="58;63;58" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4.2s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0.3;0.65;0.3" keyTimes="0;0.5;1" dur="4.2s" repeatCount="indefinite"/>
-  </circle>
-
-  <g>
-    <animateTransform attributeName="transform" type="rotate" values="10 740 155;-10 740 155;10 740 155" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="4s" repeatCount="indefinite"/>
-    <path d="M 740 148 L 742 153 L 747 155 L 742 157 L 740 162 L 738 157 L 733 155 L 738 153 Z" fill="#6BA874" opacity="0.55">
-      <animate attributeName="opacity" values="0.25;0.8;0.25" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.1s" repeatCount="indefinite"/>
-    </path>
-  </g>
-
-  <!-- Little feet (grounded, gentle hop sync) -->
-  <ellipse cx="126" cy="158" rx="11" ry="6" fill="#457A4D">
-    <animate attributeName="cy" values="158;156.5;158" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.8s" repeatCount="indefinite"/>
-  </ellipse>
-  <ellipse cx="174" cy="158" rx="11" ry="6" fill="#457A4D">
-    <animate attributeName="cy" values="158;156.5;158" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.8s" repeatCount="indefinite"/>
-  </ellipse>
-
-  <!-- Bouncing Mascot Group -->
-  <g>
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="2.8s" repeatCount="indefinite"/>
-
-    <!-- Cute Sprout (sways gently from base) -->
+  <!-- Grounded Monochrome Lucky Cat "Z" Coin Mascot (subtle natural blink + ear twitch) -->
+  <g aria-hidden="true" transform="translate(66, 28) scale(0.32)">
+    <!-- Subtle breathing settle -->
     <g>
-      <animateTransform attributeName="transform" type="rotate" values="-5 150 64;6 150 64;-5 150 64" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.4s" repeatCount="indefinite"/>
-      <path d="M 150 66 C 150 42, 150 38, 150 34" stroke="#6BA874" stroke-width="4" stroke-linecap="round" fill="none"/>
-      <path d="M 150 42 C 134 38, 128 24, 140 20 C 150 18, 152 32, 150 42 Z" fill="#6BA874"/>
-      <path d="M 150 39 C 164 34, 172 22, 160 18 C 151 16, 149 29, 150 39 Z" fill="#84C28E"/>
+      <animateTransform
+        attributeName="transform"
+        type="translate"
+        values="0 0;0 -4;0 0"
+        keyTimes="0;0.5;1"
+        calcMode="spline"
+        keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
+        dur="4.2s"
+        repeatCount="indefinite"
+      />
+
+      <!-- Left Ear -->
+      <path d="M 148 214 L 138 112 Q 138 96 154 102 L 222 146 Z" fill="#F4F4F5"/>
+      <path d="M 162 188 L 156 128 L 204 158 Z" fill="#18181B"/>
+
+      <!-- Right Ear with occasional subtle twitch -->
+      <g>
+        <animateTransform
+          attributeName="transform"
+          type="rotate"
+          values="0 330 180;0 330 180;5 330 180;-2 330 180;0 330 180;0 330 180"
+          keyTimes="0;0.74;0.77;0.80;0.83;1"
+          dur="5.6s"
+          repeatCount="indefinite"
+        />
+        <path d="M 364 214 L 374 112 Q 374 96 358 102 L 290 146 Z" fill="#F4F4F5"/>
+        <path d="M 350 188 L 356 128 L 308 158 Z" fill="#18181B"/>
+      </g>
+
+      <!-- Head & Body -->
+      <ellipse cx="256" cy="238" rx="134" ry="108" fill="#F4F4F5"/>
+      <ellipse cx="256" cy="344" rx="108" ry="82" fill="#F4F4F5"/>
+
+      <!-- Eyes with natural occasional blink -->
+      <ellipse cx="206" cy="238" rx="11" ry="11" fill="#18181B">
+        <animate
+          attributeName="ry"
+          values="11;11;1.2;11;11"
+          keyTimes="0;0.89;0.92;0.95;1"
+          dur="4.8s"
+          repeatCount="indefinite"
+        />
+      </ellipse>
+      <ellipse cx="306" cy="238" rx="11" ry="11" fill="#18181B">
+        <animate
+          attributeName="ry"
+          values="11;11;1.2;11;11"
+          keyTimes="0;0.89;0.92;0.95;1"
+          dur="4.8s"
+          repeatCount="indefinite"
+        />
+      </ellipse>
+
+      <!-- Nose & Smile -->
+      <path d="M 248 250 L 264 250 L 256 260 Z" fill="#18181B"/>
+      <path d="M 236 264 Q 246 276 256 264 Q 266 276 276 264" fill="none" stroke="#18181B" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Whiskers -->
+      <g stroke="#18181B" stroke-width="6" stroke-linecap="round">
+        <line x1="156" y1="252" x2="180" y2="256"/>
+        <line x1="158" y1="270" x2="182" y2="266"/>
+        <line x1="356" y1="252" x2="332" y2="256"/>
+        <line x1="354" y1="270" x2="330" y2="266"/>
+      </g>
+
+      <!-- Z Coin with subtle steady tilt -->
+      <g>
+        <animateTransform
+          attributeName="transform"
+          type="rotate"
+          values="0 256 368;-3 256 368;0 256 368;3 256 368;0 256 368"
+          keyTimes="0;0.25;0.5;0.75;1"
+          calcMode="spline"
+          keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1"
+          dur="6.4s"
+          repeatCount="indefinite"
+        />
+        <circle cx="256" cy="368" r="66" fill="#18181B"/>
+        <circle cx="256" cy="368" r="53" fill="none" stroke="#A1A1AA" stroke-width="5"/>
+        <path d="M 232 344 L 280 344 L 234 392 L 280 392" fill="none" stroke="#F4F4F5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+
+      <!-- Paws -->
+      <ellipse cx="182" cy="370" rx="34" ry="26" transform="rotate(24 182 370)" fill="#F4F4F5"/>
+      <ellipse cx="330" cy="370" rx="34" ry="26" transform="rotate(-24 330 370)" fill="#F4F4F5"/>
+      <path d="M 192 358 Q 204 366 212 376" fill="none" stroke="#18181B" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 320 358 Q 308 366 300 376" fill="none" stroke="#18181B" stroke-width="5" stroke-linecap="round"/>
     </g>
-
-    <!-- Peeking Gold Coin (gentle peek bob) -->
-    <g>
-      <animateTransform attributeName="transform" type="translate" values="0 0;0 -4.5;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="3.2s" repeatCount="indefinite"/>
-      <circle cx="176" cy="72" r="21" fill="url(#coin)" stroke="#151C1A" stroke-width="3"/>
-      <circle cx="176" cy="72" r="14" fill="none" stroke="#FEF3C7" stroke-width="1.8" opacity="0.7"/>
-      <text x="176" y="77" text-anchor="middle" font-family="ui-rounded, system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#92400E">₱</text>
-    </g>
-
-    <!-- Cute Wallet / Pouch Body -->
-    <rect x="96" y="64" width="108" height="92" rx="34" fill="url(#pouch)"/>
-    <!-- Top flap / pocket stitch -->
-    <path d="M 108 92 Q 150 104 192 92" fill="none" stroke="#84C28E" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" opacity="0.65"/>
-
-    <!-- Kawaii Face -->
-    <!-- Eyes with natural blink -->
-    <ellipse cx="131" cy="118" rx="6.5" ry="6.5" fill="#0B0F0E">
-      <animate attributeName="ry" values="6.5;6.5;0.7;6.5;6.5" keyTimes="0;0.88;0.91;0.94;1" dur="4.6s" repeatCount="indefinite"/>
-    </ellipse>
-    <ellipse cx="169" cy="118" rx="6.5" ry="6.5" fill="#0B0F0E">
-      <animate attributeName="ry" values="6.5;6.5;0.7;6.5;6.5" keyTimes="0;0.88;0.91;0.94;1" dur="4.6s" repeatCount="indefinite"/>
-    </ellipse>
-    <circle cx="129" cy="115.5" r="2.2" fill="#FFFFFF">
-      <animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.88;0.91;0.94;1" dur="4.6s" repeatCount="indefinite"/>
-    </circle>
-    <circle cx="167" cy="115.5" r="2.2" fill="#FFFFFF">
-      <animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;0.88;0.91;0.94;1" dur="4.6s" repeatCount="indefinite"/>
-    </circle>
-
-    <!-- Rosy Cheeks -->
-    <ellipse cx="118" cy="127" rx="7" ry="4" fill="#F87171" opacity="0.45"/>
-    <ellipse cx="182" cy="127" rx="7" ry="4" fill="#F87171" opacity="0.45"/>
-
-    <!-- Little Smile -->
-    <path d="M 142 126 Q 146 132 150 126 Q 154 132 158 126" fill="none" stroke="#0B0F0E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
   <!-- Wordmark & Tagline -->
-  <text x="252" y="106" font-family="ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#F9FAFB">zarki</text>
-  <text x="254" y="138" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#9EADA8">a quiet little offline money journal</text>
+  <text x="252" y="106" font-family="ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#F4F4F5">zarki</text>
+  <text x="254" y="138" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#A1A1AA">a quiet little offline money journal</text>
 
-  <!-- Minimal pill tags -->
-  <rect x="254" y="156" width="96" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
-  <text x="302" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">100% offline</text>
+  <!-- Minimal capability pills -->
+  <rect x="254" y="156" width="96" height="26" rx="13" fill="#1F1F23" stroke="#27272B" stroke-width="1"/>
+  <text x="302" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#E4E4E7">100% offline</text>
 
-  <rect x="360" y="156" width="112" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
-  <text x="416" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">no cloud / no ads</text>
+  <rect x="360" y="156" width="112" height="26" rx="13" fill="#1F1F23" stroke="#27272B" stroke-width="1"/>
+  <text x="416" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#E4E4E7">no cloud / no ads</text>
 
-  <rect x="482" y="156" width="106" height="26" rx="13" fill="#1D2724" stroke="#24322E" stroke-width="1"/>
-  <text x="535" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#84C28E">expo + react native</text>
+  <rect x="482" y="156" width="106" height="26" rx="13" fill="#1F1F23" stroke="#27272B" stroke-width="1"/>
+  <text x="535" y="173" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#E4E4E7">expo + react native</text>
 </svg>

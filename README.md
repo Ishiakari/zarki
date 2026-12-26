@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <em>Keep track of your pesos, accounts, and budgets without accounts, subscriptions, or cloud sync.</em>
+  <em>Keep track of your pesos, accounts, and budgets in a calm monochrome OLED journal — no accounts, subscriptions, or cloud sync.</em>
 </p>
 
 ---
@@ -12,11 +12,11 @@
 
 Zarki lives completely on your phone (`AsyncStorage`), so it opens fast and never phones home.
 
-- **Text-to-log chat** — Type *"coffee 95 and lunch 180 on gcash"* or ask *"how much did I spend on groceries this week?"* and the on-device parser handles it without internet.
-- **50 / 30 / 20 check-in** — Splits your monthly spending into Needs, Wants, and Savings, with one-tap overrides if a category belongs somewhere else.
-- **Net worth at a glance** — Tracks cash/debit, credit cards (with available credit), loans, investments, crypto, and fixed assets in one place.
-- **Planning & PH taxes** — Monthly category limits, 0% / term installment tracking, who-owes-whom notes, and a BIR 2026 tax estimator (graduated TRAIN Law & 8% gross).
-- **Built-in calc keypad** — A floating `+ − × ÷` keypad so you don't have to wrestle the system keyboard when entering numbers.
+- **Native monochrome OLED UI** — Calm neutral zinc surfaces (`#09090B` / `#141416`), custom **Allo** variable typography, persistent balance-privacy masking, and tap-to-inspect 7-day activity bars.
+- **One-screen transaction logger** — Log expenses, income, or transfers without scrolling: live `+ − × ÷` calculator keypad, real bank logos with live balances, bottom picker sheets, and a state-aware Save CTA.
+- **Text-to-log offline chat** — Type *"coffee 95 and lunch 180 on gcash"* or ask *"how much did I spend on groceries this week?"* with persistent chat history and inline draft editing.
+- **Net worth & multi-currency** — Tracks cash/debit, credit cards (with available credit), loans, investments, crypto, and fixed assets across Stack, Banner, Grid, and Compact views, with offline FX conversion and custom rate overrides.
+- **50 / 30 / 20 & PH tax planning** — Monthly category budgets, customizable 50/30/20 splits, 0% / term installment tracking, recurring bills, who-owes-whom notes, and a BIR 2026 tax estimator (graduated TRAIN Law & 8% gross).
 
 ---
 
@@ -50,5 +50,5 @@ npx tsc --noEmit
 ---
 
 <p align="center">
-  <sub>Built with Expo SDK 58, React Native 0.88, TypeScript, and FlashList.</sub>
+  <sub>Built with Expo SDK 58, React Native 0.88, TypeScript, Allo Font, and FlashList.</sub>
 </p>

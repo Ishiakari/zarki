@@ -1,44 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Zarki mascot">
-  <defs>
-    <linearGradient id="pouch" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#66A670"/>
-      <stop offset="100%" stop-color="#457A4D"/>
-    </linearGradient>
-    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FDE68A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="zarki-mascot-title">
+  <title id="zarki-mascot-title">Zarki monochrome lucky cat mascot</title>
+  <!-- Ears -->
+  <path d="M 148 214 L 138 112 Q 138 96 154 102 L 222 146 Z" fill="#F4F4F5"/>
+  <path d="M 364 214 L 374 112 Q 374 96 358 102 L 290 146 Z" fill="#F4F4F5"/>
+  <path d="M 162 188 L 156 128 L 204 158 Z" fill="#18181B"/>
+  <path d="M 350 188 L 356 128 L 308 158 Z" fill="#18181B"/>
 
-  <g transform="translate(256, 266) scale(2.55) translate(-150, -96)">
-    <!-- Soft ambient glow -->
-    <circle cx="150" cy="112" r="78" fill="#508A59" opacity="0.16"/>
+  <!-- Head & Body Silhouette -->
+  <ellipse cx="256" cy="238" rx="134" ry="108" fill="#F4F4F5"/>
+  <ellipse cx="256" cy="344" rx="108" ry="82" fill="#F4F4F5"/>
 
-    <!-- Little feet -->
-    <ellipse cx="126" cy="158" rx="11" ry="6" fill="#457A4D"/>
-    <ellipse cx="174" cy="158" rx="11" ry="6" fill="#457A4D"/>
+  <!-- Face -->
+  <circle cx="206" cy="238" r="11" fill="#18181B"/>
+  <circle cx="306" cy="238" r="11" fill="#18181B"/>
+  <path d="M 248 250 L 264 250 L 256 260 Z" fill="#18181B"/>
+  <path d="M 236 264 Q 246 276 256 264 Q 266 276 276 264" fill="none" stroke="#18181B" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-    <!-- Cute Sprout -->
-    <path d="M 150 66 C 150 42, 150 38, 150 34" stroke="#6BA874" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <path d="M 150 42 C 134 38, 128 24, 140 20 C 150 18, 152 32, 150 42 Z" fill="#6BA874"/>
-    <path d="M 150 39 C 164 34, 172 22, 160 18 C 151 16, 149 29, 150 39 Z" fill="#84C28E"/>
-
-    <!-- Peeking Gold Coin -->
-    <circle cx="176" cy="70" r="21" fill="url(#coin)" stroke="#D97706" stroke-width="1.8"/>
-    <circle cx="176" cy="70" r="14" fill="none" stroke="#FEF3C7" stroke-width="1.8" opacity="0.75"/>
-
-    <!-- Cute Wallet / Pouch Body -->
-    <rect x="96" y="64" width="108" height="92" rx="34" fill="url(#pouch)"/>
-    <!-- Top flap / pocket stitch -->
-    <path d="M 108 92 Q 150 104 192 92" fill="none" stroke="#84C28E" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" opacity="0.65"/>
-
-    <!-- Kawaii Face -->
-    <circle cx="131" cy="118" r="6.5" fill="#0B0F0E"/>
-    <circle cx="169" cy="118" r="6.5" fill="#0B0F0E"/>
-    <circle cx="129" cy="115.5" r="2.2" fill="#FFFFFF"/>
-    <circle cx="167" cy="115.5" r="2.2" fill="#FFFFFF"/>
-    <ellipse cx="118" cy="127" rx="7" ry="4.2" fill="#FB7185" opacity="0.68"/>
-    <ellipse cx="182" cy="127" rx="7" ry="4.2" fill="#FB7185" opacity="0.68"/>
-    <path d="M 142 126 Q 146 132 150 126 Q 154 132 158 126" fill="none" stroke="#0B0F0E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Whiskers -->
+  <g stroke="#18181B" stroke-width="6" stroke-linecap="round">
+    <line x1="156" y1="252" x2="180" y2="256"/>
+    <line x1="158" y1="270" x2="182" y2="266"/>
+    <line x1="356" y1="252" x2="332" y2="256"/>
+    <line x1="354" y1="270" x2="330" y2="266"/>
   </g>
+
+  <!-- Z Coin -->
+  <circle cx="256" cy="368" r="66" fill="#18181B"/>
+  <circle cx="256" cy="368" r="53" fill="none" stroke="#A1A1AA" stroke-width="5"/>
+  <path d="M 232 344 L 280 344 L 234 392 L 280 392" fill="none" stroke="#F4F4F5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Paws holding the coin -->
+  <ellipse cx="182" cy="370" rx="34" ry="26" transform="rotate(24 182 370)" fill="#F4F4F5"/>
+  <ellipse cx="330" cy="370" rx="34" ry="26" transform="rotate(-24 330 370)" fill="#F4F4F5"/>
+  <path d="M 192 358 Q 204 366 212 376" fill="none" stroke="#18181B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 320 358 Q 308 366 300 376" fill="none" stroke="#18181B" stroke-width="5" stroke-linecap="round"/>
 </svg>
