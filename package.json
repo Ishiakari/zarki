@@ -7,7 +7,10 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "build:preview": "npm run typecheck && eas build --platform android --profile preview",
+    "update:preview": "npm run typecheck && eas update --branch preview --message"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
