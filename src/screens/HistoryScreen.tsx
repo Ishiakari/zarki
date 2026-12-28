@@ -16,7 +16,8 @@ import { Text, TextInput } from '../components/Typography';
 import { Account, Category, Transaction, TransactionType } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { formatRelativeDateLabel } from '../domain/dateUtils';
-import { theme, typography } from '../theme/colors';
+import { ThemeColors, typography } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { motionTokens } from '../theme/motion';
 
 type HistoryFilter = 'all' | TransactionType;
@@ -62,6 +63,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   onPressTransaction,
   onDeleteTransaction,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<HistoryFilter>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
@@ -470,7 +473,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,

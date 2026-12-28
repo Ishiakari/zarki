@@ -8,7 +8,8 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { CalculatorKeypad } from './CalculatorKeypad';
 import { Text } from './Typography';
 import { parseCalculatorValue } from '../domain/calculatorEngine';
@@ -32,6 +33,8 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
   onApply,
   onQuickTransaction,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [currentValue, setCurrentValue] = useState<number>(0);
 
   const handleApply = (val: number, formatted: string) => {
@@ -126,7 +129,7 @@ export const CalculatorModal: React.FC<CalculatorModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.72)',

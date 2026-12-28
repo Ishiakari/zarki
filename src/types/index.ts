@@ -120,6 +120,7 @@ export interface FinanceState {
   preferredCurrency: string;
   preferredName: string;
   isBalanceHidden?: boolean;
+  themeMode?: 'system' | 'light' | 'dark';
   /** Optional custom FX overrides: 1 unit of key currency -> value in preferredCurrency */
   fxRates?: Record<string, number>;
   budgetRuleConfig?: {

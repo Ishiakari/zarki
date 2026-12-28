@@ -36,7 +36,8 @@ import { CalculatorModal } from '../components/CalculatorModal';
 import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { WalletAccountCard, WalletViewMode } from '../components/WalletAccountCard';
-import { theme, typography } from '../theme/colors';
+import { ThemeColors, typography } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { motionTokens, springs } from '../theme/motion';
 import { getInstitution, INSTITUTIONS_LIST, Institution } from '../domain/institutions';
 
@@ -87,6 +88,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   onArchiveAccount,
   bottomInset = 20,
 }) => {
+  const { theme, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [period, setPeriod] = useState<'today' | 'month' | 'net'>('net');
   const [viewMode, setViewMode] = useState<WalletViewMode>('stack');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -629,11 +632,15 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                         {
                           height: heightPercent,
                           backgroundColor: isSelected
-                            ? '#FFFFFF'
+                            ? theme.text
                             : isToday
-                            ? '#D4D4D8'
+                            ? isDark
+                              ? '#D4D4D8'
+                              : '#27272A'
                             : hasSpend
-                            ? '#52525B'
+                            ? isDark
+                              ? '#52525B'
+                              : '#A1A1AA'
                             : theme.surface2,
                           transform: [{ translateY: barTranslateY }, { scaleY: barScaleY }],
                         },
@@ -1378,7 +1385,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,

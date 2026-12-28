@@ -5,35 +5,35 @@ export { FONT_FAMILY };
 
 export const Colors = {
   light: {
-    background: "#FAFAFA",
-    surface0: "#FAFAFA",
-    surface1: "#FFFFFF",
-    surface2: "#F4F4F5",
+    background: "#F5F5F7",   // Native iOS/Android light grouped canvas
+    surface0: "#F5F5F7",
+    surface1: "#FFFFFF",     // Crisp elevated white cards
+    surface2: "#EBEBEF",     // Elevated pills, keypad keys, segmented tracks
     card: "#FFFFFF",
-    cardBorder: "#E4E4E7",
+    cardBorder: "#E2E2E7",
     cardBorderFocus: "#18181B",
-    primary: "#18181B",
-    primaryLight: "#3F3F46",
+    primary: "#18181B",      // Obsidian charcoal (17.7:1 contrast with #FFFFFF)
+    primaryLight: "#27272A", // Crisp dark charcoal for highlights & icons on light
     primaryPressed: "#27272A",
     primarySoft: "#18181B12",
     accent: "#18181B",
     accentSoft: "#18181B12",
     text: "#09090B",
     textSecondary: "#52525B",
-    textMuted: "#A1A1AA",
-    placeholder: "#A1A1AA",
-    success: "#2F8F63",
-    successSoft: "#2F8F6318",
-    danger: "#D64545",
+    textMuted: "#8E8E93",
+    placeholder: "#8E8E93",
+    success: "#237A53",      // Calm readable forest-sage on light
+    successSoft: "#E6F4EC",
+    danger: "#C93B3B",       // Calm readable crimson on light
     dangerText: "#B91C1C",
-    dangerSurface: "#FEE2E2",
-    dangerSoft: "#FEE2E2",
-    info: "#52525B",
-    warning: "#B88635",
-    warningSoft: "#FEF3C7",
+    dangerSurface: "#FCE8E8",
+    dangerSoft: "#FCE8E8",
+    info: "#3F3F46",
+    warning: "#9A6B20",
+    warningSoft: "#FAF0DC",
     tabBar: "#FFFFFF",
-    tabInactive: "#71717A",
-    divider: "#E4E4E7",
+    tabInactive: "#8E8E93",
+    divider: "#E6E6EB",
     shadow: "#000000",
   },
   dark: {
@@ -69,6 +69,9 @@ export const Colors = {
     shadow: "#000000",
   },
 };
+
+export type ThemeColors = typeof Colors.dark;
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export const theme = Colors.dark;
 

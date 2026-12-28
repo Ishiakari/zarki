@@ -3,7 +3,8 @@ import { View, StyleSheet, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ScalePressable } from './ScalePressable';
 import { Text } from './Typography';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { getCurrencySymbol } from '../domain/calculator';
 import {
   CALCULATOR_INITIAL_STATE,
@@ -40,6 +41,8 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
   onFooterActionPress,
   onHidePress,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [state, dispatch] = useReducer(calculatorReducer, CALCULATOR_INITIAL_STATE);
 
   // Keep a stable ref to onValueChange to prevent re-render loops from unmemoized parent callbacks
@@ -253,7 +256,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   container: {
     backgroundColor: theme.surface1,
     borderRadius: 24,

@@ -17,7 +17,8 @@ import {
 } from '../domain/institutions';
 import { ScalePressable } from './ScalePressable';
 import { Text } from './Typography';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 export type WalletViewMode = 'stack' | 'banner' | 'grid' | 'compact';
 
@@ -55,6 +56,7 @@ const CardPatternOverlay: React.FC<{
   pattern: CardPatternStyle;
   isLightSurface: boolean;
 }> = ({ pattern, isLightSurface }) => {
+  const styles = useThemedStyles(createStyles);
   const strokeColor = isLightSurface
     ? 'rgba(15, 23, 42, 0.055)'
     : 'rgba(255, 255, 255, 0.075)';
@@ -101,6 +103,8 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
   isExpandedStack = false,
   onPress,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const inst = getInstitution(account.institutionId || account.name);
   const cardTheme = inst?.cardTheme || getFallbackCardTheme(account.color, account.type);
   const isCredit = account.type === 'credit' || account.type === 'loans';
@@ -414,7 +418,7 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   /* Decorative Textures */
   patternLayer: {
     position: 'absolute',

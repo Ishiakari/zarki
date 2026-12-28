@@ -14,9 +14,19 @@ import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { ZarkiMascot } from '../components/ZarkiMascot';
 import { convertCurrency } from '../domain/calculator';
-import { theme } from '../theme/colors';
+import { ThemeColors, ThemeMode } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 const CURRENCY_OPTIONS = ['PHP', 'USD', 'SGD', 'EUR', 'JPY', 'GBP', 'AUD'];
+const APPEARANCE_OPTIONS: Array<{
+  mode: ThemeMode;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}> = [
+  { mode: 'system', label: 'System', icon: 'phone-portrait-outline' },
+  { mode: 'light', label: 'Light', icon: 'sunny-outline' },
+  { mode: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
 
 interface SettingsModalProps {
   visible: boolean;
@@ -40,6 +50,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onImportData,
   onResetAllData,
 }) => {
+  const { theme, themeMode, setThemeMode } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [nameInput, setNameInput] = useState(state.preferredName || '');
   const [currencyInput, setCurrencyInput] = useState(state.preferredCurrency || 'PHP');
   const [fxDrafts, setFxDrafts] = useState<Record<string, string>>({});
@@ -167,6 +179,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Appearance (Monochrome Light / Dark / System) */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Appearance</Text>
+          <View style={styles.appearanceTrack}>
+            {APPEARANCE_OPTIONS.map(opt => {
+              const active = themeMode === opt.mode;
+              return (
+                <ScalePressable
+                  key={opt.mode}
+                  pressScale={0.96}
+                  containerStyle={{ flex: 1 }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.appearanceBtn, active && styles.appearanceBtnActive]}
+                  onPress={() => setThemeMode(opt.mode)}
+                >
+                  <Ionicons
+                    name={opt.icon}
+                    size={15}
+                    color={active ? theme.background : theme.textSecondary}
+                    accessible={false}
+                    importantForAccessibility="no"
+                  />
+                  <Text style={[styles.appearanceText, active && styles.appearanceTextActive]}>
+                    {opt.label}
+                  </Text>
+                </ScalePressable>
+              );
+            })}
+          </View>
+        </View>
         {/* Profile & Currency */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Profile</Text>
@@ -375,7 +418,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   scroll: {
     flex: 1,
   },
@@ -383,6 +426,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 32,
+  },
+  appearanceTrack: {
+    flexDirection: 'row',
+    backgroundColor: theme.surface1,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    padding: 4,
+    gap: 4,
+  },
+  appearanceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 40,
+    borderRadius: 10,
+  },
+  appearanceBtnActive: {
+    backgroundColor: theme.text,
+  },
+  appearanceText: {
+    color: theme.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  appearanceTextActive: {
+    color: theme.background,
   },
   section: {
     marginBottom: 24,
@@ -396,6 +467,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: theme.surface1,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     padding: 16,
   },
   fieldLabel: {

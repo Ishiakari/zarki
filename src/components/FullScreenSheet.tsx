@@ -12,7 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScalePressable } from './ScalePressable';
 import { Text } from './Typography';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 interface FullScreenSheetProps {
   visible: boolean;
@@ -33,6 +34,8 @@ export const FullScreenSheet: React.FC<FullScreenSheetProps> = ({
   children,
 }) => {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const androidStatusBarHeight = RNStatusBar.currentHeight || 28;
   const topInset =
     Platform.OS === 'android'
@@ -88,7 +91,7 @@ export const FullScreenSheet: React.FC<FullScreenSheetProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.background,

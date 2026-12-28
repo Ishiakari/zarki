@@ -43,7 +43,8 @@ import { PlanListsSection } from '../components/PlanListsSection';
 import { AmountHero } from '../components/plan/AmountHero';
 import { PlanBudgetRuleSection } from '../components/plan/PlanBudgetRuleSection';
 import { PlanTaxSection } from '../components/plan/PlanTaxSection';
-import { theme, typography } from '../theme/colors';
+import { ThemeColors, typography } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 interface PlanScreenProps {
   budgets: Budget[];
@@ -133,6 +134,8 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   onAddWarranty,
   onSaveNote,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const activeAccounts = useMemo(
     () => accounts.filter(a => !a.archivedAt),
     [accounts]
@@ -1805,7 +1808,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.background,

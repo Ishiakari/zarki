@@ -388,6 +388,15 @@ export function useFinanceStore(repository: FinanceRepository = financeRepositor
     [updateStateAndPersist]
   );
 
+  const updateThemeMode = useCallback(
+    (themeMode: 'system' | 'light' | 'dark') =>
+      updateStateAndPersist(prev => ({
+        ...prev,
+        themeMode,
+      })),
+    [updateStateAndPersist]
+  );
+
   const resetAllData = useCallback(async () => {
     await repository.clear();
     setState(INITIAL_STATE);
@@ -438,6 +447,7 @@ export function useFinanceStore(repository: FinanceRepository = financeRepositor
     updateProfile,
     updateFxRates,
     toggleBalanceHidden,
+    updateThemeMode,
     importFinanceData,
     resetAllData,
   };

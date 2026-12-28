@@ -16,7 +16,8 @@ import { FinanceState, TransactionType } from '../types';
 import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { ZarkiMascot } from '../components/ZarkiMascot';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { formatCurrency, getCurrencySymbol } from '../domain/calculator';
 import {
   ChatMessage,
@@ -86,6 +87,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   onAddTransactionsBatch,
 }) => {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [inputText, setInputText] = useState('');
   const [memory, setMemory] = useState<ChatMemoryContext>({});
@@ -730,7 +733,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.background,

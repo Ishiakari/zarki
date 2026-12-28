@@ -10,7 +10,8 @@ import {
 } from '../../domain/philippineTax';
 import { ScalePressable } from '../ScalePressable';
 import { Text } from '../Typography';
-import { theme } from '../../theme/colors';
+import { ThemeColors } from '../../theme/colors';
+import { useTheme, useThemedStyles } from '../../theme/ThemeContext';
 
 interface PlanTaxSectionProps {
   taxAnnualIncome: string;
@@ -28,6 +29,8 @@ export const PlanTaxSection: React.FC<PlanTaxSectionProps> = ({
   onChangeRegime,
   onOpenIncomeKeypad,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const annualNum = parseFloat(taxAnnualIncome) || 0;
   const statutory = computePhilippineStatutoryContributions2026(annualNum / 12);
 
@@ -149,7 +152,7 @@ export const PlanTaxSection: React.FC<PlanTaxSectionProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   sectionWrap: {
     marginBottom: 22,
   },

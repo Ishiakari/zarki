@@ -10,7 +10,8 @@ import { Text, TextInput } from './Typography';
 import { FinanceNote, ShoppingItem, WarrantyItem } from '../types';
 import { formatCurrency } from '../domain/calculator';
 import { getLocalDateString } from '../domain/dateUtils';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 
 interface PlanListsSectionProps {
   shoppingList: ShoppingItem[];
@@ -34,6 +35,8 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
   onAddWarranty,
   onSaveNote,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   // Shopping quick-add state
   const [shopTitle, setShopTitle] = useState('');
   const [shopCost, setShopCost] = useState('');
@@ -316,7 +319,7 @@ export const PlanListsSection: React.FC<PlanListsSectionProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   root: {
     gap: 8,
   },

@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../Typography';
 import { getCurrencySymbol } from '../../domain/calculator';
 import { formatNumberWithCommas } from '../../domain/calculatorEngine';
-import { theme } from '../../theme/colors';
+import { ThemeColors } from '../../theme/colors';
+import { useThemedStyles } from '../../theme/ThemeContext';
 
 export interface AmountHeroProps {
   label: string;
@@ -23,6 +24,7 @@ export const AmountHero: React.FC<AmountHeroProps> = ({
   isActive = false,
   onPress,
 }) => {
+  const styles = useThemedStyles(createStyles);
   const currencySymbol = getCurrencySymbol(currency);
   const numeric = parseFloat(value || '0');
   const hasValue = !isNaN(numeric) && numeric > 0;
@@ -59,7 +61,7 @@ export const AmountHero: React.FC<AmountHeroProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   amountHeroWrap: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -5,7 +5,8 @@ import { BudgetRuleBreakdown, BudgetRuleConfig } from '../../domain/budgetRule';
 import { formatCurrency } from '../../domain/calculator';
 import { ScalePressable } from '../ScalePressable';
 import { Text } from '../Typography';
-import { theme } from '../../theme/colors';
+import { ThemeColors } from '../../theme/colors';
+import { useTheme, useThemedStyles } from '../../theme/ThemeContext';
 
 const RULE_PRESETS: Array<{ label: string; config: BudgetRuleConfig }> = [
   { label: '50/30/20', config: { needsRatio: 0.5, wantsRatio: 0.3, savingsRatio: 0.2 } },
@@ -29,6 +30,8 @@ export const PlanBudgetRuleSection: React.FC<PlanBudgetRuleSectionProps> = ({
   onOpenClassify,
   onUpdateConfig,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const activeSplitLabel = `${Math.round(config.needsRatio * 100)}/${Math.round(
     config.wantsRatio * 100
   )}/${Math.round(config.savingsRatio * 100)}`;
@@ -210,7 +213,7 @@ export const PlanBudgetRuleSection: React.FC<PlanBudgetRuleSectionProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors) => StyleSheet.create({
   sectionWrap: {
     marginBottom: 22,
   },

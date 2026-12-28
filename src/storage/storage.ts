@@ -10,6 +10,7 @@ export const INITIAL_STATE: FinanceState = {
   preferredCurrency: 'PHP',
   preferredName: '',
   isBalanceHidden: false,
+  themeMode: 'system',
   accounts: [
     {
       id: 'acc_cash',

@@ -28,7 +28,8 @@ import {
   shiftLocalDate,
 } from '../domain/dateUtils';
 import { getInstitution } from '../domain/institutions';
-import { theme } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/ThemeContext';
 import { motionTokens, springs } from '../theme/motion';
 import { Account, Category, Transaction, TransactionType } from '../types';
 
@@ -47,29 +48,31 @@ const AVAILABLE_CATEGORY_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
 
 const TYPE_ORDER: TransactionType[] = ['expense', 'income', 'transfer'];
 
-const TYPE_META: Record<
+function getTypeMeta(theme: ThemeColors): Record<
   TransactionType,
   { label: string; activeBg: string; activeText: string; accent: string }
-> = {
-  expense: {
-    label: 'Expense',
-    activeBg: theme.surface2,
-    activeText: theme.text,
-    accent: theme.danger,
-  },
-  income: {
-    label: 'Income',
-    activeBg: theme.surface2,
-    activeText: theme.text,
-    accent: theme.success,
-  },
-  transfer: {
-    label: 'Transfer',
-    activeBg: theme.surface2,
-    activeText: theme.text,
-    accent: theme.primaryLight,
-  },
-};
+> {
+  return {
+    expense: {
+      label: 'Expense',
+      activeBg: theme.surface2,
+      activeText: theme.text,
+      accent: theme.danger,
+    },
+    income: {
+      label: 'Income',
+      activeBg: theme.surface2,
+      activeText: theme.text,
+      accent: theme.success,
+    },
+    transfer: {
+      label: 'Transfer',
+      activeBg: theme.surface2,
+      activeText: theme.text,
+      accent: theme.primaryLight,
+    },
+  };
+}
 
 type ActivePicker = null | 'from' | 'to' | 'category' | 'date';
 
@@ -121,6 +124,8 @@ const AccountAvatar: React.FC<{ account?: Account; size?: number }> = ({
   account,
   size = 34,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const inst = account ? getInstitution(account.institutionId || account.name) : undefined;
   const radius = size / 2;
   const logoSize = Math.round(size * 0.68);
@@ -198,6 +203,8 @@ const CustomCategoryPanel: React.FC<CustomCategoryPanelProps> = ({
   onCancel,
   onSave,
 }) => {
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [nameError, setNameError] = useState(false);
 
   const handlePressSave = () => {
@@ -345,6 +352,9 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   onAddCategory,
 }) => {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const typeMeta = useMemo(() => getTypeMeta(theme), [theme]);
   const isEditing = Boolean(editingTransaction);
 
   const activeAccounts = useMemo(() => {
@@ -633,7 +643,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const currencySymbol = getCurrencySymbol(selectedAccount?.currency || currency);
   const parsedAmount = parseFloat(amountStr || '0');
   const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
-  const activeTypeMeta = TYPE_META[type];
+  const activeTypeMeta = typeMeta[type];
   const formattedLiveAmount = hasAmount
     ? `${currencySymbol}${formatNumberWithCommas(amountStr)}`
     : '';
@@ -721,7 +731,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
           )}
           {TYPE_ORDER.map(t => {
             const isActive = type === t;
-            const meta = TYPE_META[t];
+            const meta = typeMeta[t];
             return (
               <ScalePressable
                 key={t}
@@ -1323,7 +1333,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.background,
@@ -1513,7 +1523,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : theme.cardBorder,
   },
   categoryIconCircle: {
     width: 34,

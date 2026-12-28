@@ -22,7 +22,8 @@ import { SettingsModal } from './src/screens/SettingsModal';
 import { ScalePressable } from './src/components/ScalePressable';
 import { Text } from './src/components/Typography';
 import { ZarkiMascot } from './src/components/ZarkiMascot';
-import { theme } from './src/theme/colors';
+import { ThemeColors } from './src/theme/colors';
+import { ThemeProvider, useTheme, useThemedStyles } from './src/theme/ThemeContext';
 import { APP_FONTS } from './src/theme/fonts';
 import { Transaction } from './src/types';
 
@@ -30,8 +31,6 @@ type Tab = 'wallet' | 'history' | 'plan';
 const TAB_ORDER: Tab[] = ['wallet', 'history', 'plan'];
 
 function AppContent() {
-  const insets = useSafeAreaInsets();
-  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
   const {
     state,
     isLoaded,
@@ -71,9 +70,110 @@ function AppContent() {
     updateProfile,
     updateFxRates,
     toggleBalanceHidden,
+    updateThemeMode,
     importFinanceData,
     resetAllData,
   } = useFinanceStore();
+
+  return (
+    <ThemeProvider
+      themeMode={state.themeMode || 'system'}
+      onChangeThemeMode={updateThemeMode}
+    >
+      <AppShell
+        state={state}
+        isLoaded={isLoaded}
+        addTransaction={addTransaction}
+        updateTransaction={updateTransaction}
+        deleteTransaction={deleteTransaction}
+        addTransactionsBatch={addTransactionsBatch}
+        addAccount={addAccount}
+        updateAccountBalance={updateAccountBalance}
+        updateAccount={updateAccount}
+        deleteAccount={deleteAccount}
+        archiveAccount={archiveAccount}
+        setCategoryBudget={setCategoryBudget}
+        deleteCategoryBudget={deleteCategoryBudget}
+        addGoal={addGoal}
+        updateGoal={updateGoal}
+        deleteGoal={deleteGoal}
+        contributeToGoal={contributeToGoal}
+        addDebtReceivable={addDebtReceivable}
+        deleteDebt={deleteDebt}
+        toggleDebtSettled={toggleDebtSettled}
+        addRecurring={addRecurring}
+        deleteRecurring={deleteRecurring}
+        toggleRecurringActive={toggleRecurringActive}
+        logRecurringNow={logRecurringNow}
+        addInstallment={addInstallment}
+        incrementInstallmentTerm={incrementInstallmentTerm}
+        deleteInstallment={deleteInstallment}
+        addShoppingItem={addShoppingItem}
+        toggleShoppingItem={toggleShoppingItem}
+        addWarranty={addWarranty}
+        saveNote={saveNote}
+        addCategory={addCategory}
+        deleteCategory={deleteCategory}
+        updateCategoryClassification={updateCategoryClassification}
+        updateBudgetRuleConfig={updateBudgetRuleConfig}
+        updateProfile={updateProfile}
+        updateFxRates={updateFxRates}
+        toggleBalanceHidden={toggleBalanceHidden}
+        importFinanceData={importFinanceData}
+        resetAllData={resetAllData}
+      />
+    </ThemeProvider>
+  );
+}
+
+type FinanceStoreHook = ReturnType<typeof useFinanceStore>;
+
+function AppShell({
+  state,
+  isLoaded,
+  addTransaction,
+  updateTransaction,
+  deleteTransaction,
+  addTransactionsBatch,
+  addAccount,
+  updateAccountBalance,
+  updateAccount,
+  deleteAccount,
+  archiveAccount,
+  setCategoryBudget,
+  deleteCategoryBudget,
+  addGoal,
+  updateGoal,
+  deleteGoal,
+  contributeToGoal,
+  addDebtReceivable,
+  deleteDebt,
+  toggleDebtSettled,
+  addRecurring,
+  deleteRecurring,
+  toggleRecurringActive,
+  logRecurringNow,
+  addInstallment,
+  incrementInstallmentTerm,
+  deleteInstallment,
+  addShoppingItem,
+  toggleShoppingItem,
+  addWarranty,
+  saveNote,
+  addCategory,
+  deleteCategory,
+  updateCategoryClassification,
+  updateBudgetRuleConfig,
+  updateProfile,
+  updateFxRates,
+  toggleBalanceHidden,
+  importFinanceData,
+  resetAllData,
+}: Omit<FinanceStoreHook, 'updateThemeMode'>) {
+  const insets = useSafeAreaInsets();
+  const { theme, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
   const [activeTab, setActiveTab] = useState<Tab>('wallet');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -169,7 +269,7 @@ function AppContent() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
       {/* Top Header with Safe Top Padding to prevent status bar overlap */}
       <View style={[styles.header, { paddingTop: topInset + 6 }]}>
@@ -429,7 +529,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.background,
@@ -465,7 +565,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: theme.surface1,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : theme.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -530,9 +630,9 @@ const styles = StyleSheet.create({
     borderColor: theme.cardBorder,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
+    shadowOpacity: isDark ? 0.35 : 0.12,
     shadowRadius: 20,
-    elevation: 16,
+    elevation: isDark ? 16 : 8,
   },
   tabButton: {
     flex: 1,
@@ -570,8 +670,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
+    shadowOpacity: isDark ? 0.45 : 0.18,
     shadowRadius: 14,
-    elevation: 18,
+    elevation: isDark ? 18 : 10,
   },
 });
