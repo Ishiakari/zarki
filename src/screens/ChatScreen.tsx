@@ -1002,7 +1002,7 @@ const styles = StyleSheet.create({
   },
   draftCancelBtn: {
     flex: 1,
-    height: 38,
+    minHeight: 42,
     borderRadius: 10,
     backgroundColor: theme.surface1,
     alignItems: 'center',
@@ -1017,7 +1017,7 @@ const styles = StyleSheet.create({
   },
   draftConfirmBtn: {
     flex: 2,
-    height: 38,
+    minHeight: 42,
     borderRadius: 10,
     backgroundColor: theme.primary,
     flexDirection: 'row',
@@ -1036,13 +1036,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 6,
-    backgroundColor: '#10B98115',
+    backgroundColor: theme.successSoft,
     borderRadius: 8,
   },
   draftConfirmedText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#10B981',
+    color: theme.success,
   },
   /* Quick Replies */
   quickRepliesContainer: {
@@ -1058,7 +1058,8 @@ const styles = StyleSheet.create({
   quickReplyChip: {
     backgroundColor: theme.surface2,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 36,
+    justifyContent: 'center',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.cardBorder,
@@ -1068,7 +1069,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.textSecondary,
   },
-  /* Input Dock */
+  /* Input Dock (concentric radii: 22 outer / 4 pad / 18 inner send button) */
   inputDock: {
     backgroundColor: theme.surface1,
     paddingHorizontal: 14,
@@ -1080,7 +1081,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface2,
     borderRadius: 22,
     paddingLeft: 14,
-    paddingRight: 6,
+    paddingRight: 4,
     paddingVertical: 4,
     borderWidth: 1,
     borderColor: theme.cardBorder,
@@ -1094,9 +1095,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   sendBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: theme.surface1,
     alignItems: 'center',
     justifyContent: 'center',

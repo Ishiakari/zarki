@@ -424,11 +424,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface2,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: theme.cardBorder,
   },
   chipActive: {
-    backgroundColor: theme.primarySoft,
-    borderColor: theme.primary,
+    backgroundColor: theme.text,
+    borderColor: theme.text,
   },
   chipText: {
     color: theme.textSecondary,
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   chipTextActive: {
-    color: '#FFFFFF',
+    color: theme.background,
     fontWeight: '700',
   },
   primaryBtn: {
@@ -455,6 +455,8 @@ const styles = StyleSheet.create({
   groupCard: {
     backgroundColor: theme.surface1,
     borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     overflow: 'hidden',
   },
   groupRow: {
@@ -561,9 +563,11 @@ const styles = StyleSheet.create({
   fxInput: {
     flex: 1,
     backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
-    minHeight: 40,
+    minHeight: 44,
     color: theme.text,
     fontSize: 14,
     fontWeight: '600',
