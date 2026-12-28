@@ -6,6 +6,12 @@
   <em>Keep track of your pesos, accounts, and budgets in a calm monochrome OLED journal — no accounts, subscriptions, or cloud sync.</em>
 </p>
 
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v1.1.0-1F1F23?style=flat&labelColor=09090B" alt="Version v1.1.0" /></a>
+  <img src="https://img.shields.io/badge/expo-SDK%2058-1F1F23?style=flat&labelColor=09090B" alt="Expo SDK 58" />
+  <img src="https://img.shields.io/badge/offline--first-AsyncStorage-1F1F23?style=flat&labelColor=09090B" alt="Offline-First" />
+</p>
+
 ---
 
 ### What's inside
