@@ -308,18 +308,30 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           ) : null}
         </View>
 
-        <Text
-          style={[
-            styles.txAmount,
-            isExpense && { color: theme.danger },
-            isIncome && { color: theme.primaryLight },
-            tx.type === 'transfer' && { color: theme.info },
-          ]}
-        >
-          {isExpense ? `-${formatCurrency(tx.amount, currency)}` : ''}
-          {isIncome ? `+${formatCurrency(tx.amount, currency)}` : ''}
-          {tx.type === 'transfer' ? formatCurrency(tx.amount, currency) : ''}
-        </Text>
+        <View style={styles.txAmountCol}>
+          <Text
+            style={[
+              styles.txAmount,
+              isExpense && { color: theme.danger },
+              isIncome && { color: theme.success },
+              tx.type === 'transfer' && { color: theme.info },
+            ]}
+          >
+            {isExpense ? `-${formatCurrency(tx.amount, sourceAcc?.currency || currency)}` : ''}
+            {isIncome ? `+${formatCurrency(tx.amount, sourceAcc?.currency || currency)}` : ''}
+            {tx.type === 'transfer'
+              ? formatCurrency(tx.amount, sourceAcc?.currency || currency)
+              : ''}
+          </Text>
+          {tx.type === 'transfer' &&
+            typeof tx.toAmount === 'number' &&
+            destAcc &&
+            (destAcc.currency || currency) !== (sourceAcc?.currency || currency) && (
+              <Text style={styles.txSubAmount}>
+                → {formatCurrency(tx.toAmount, destAcc.currency || currency)}
+              </Text>
+            )}
+        </View>
       </Pressable>
     );
   };
@@ -628,6 +640,9 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     lineHeight: 16,
     marginTop: 2,
   },
+  txAmountCol: {
+    alignItems: 'flex-end',
+  },
   txAmount: {
     color: theme.text,
     fontSize: 15,
@@ -635,6 +650,13 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
+  },
+  txSubAmount: {
+    color: theme.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
   },
   emptyContainer: {
     flex: 1,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   ImageBackground,
@@ -116,7 +116,13 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
     : formatCurrency(account.balance, account.currency);
 
   const subtitle = getDefaultSubtitle(account, isCredit);
-  const hasCustomPhoto = Boolean(account.backgroundImageUri);
+  const [photoError, setPhotoError] = useState(false);
+
+  useEffect(() => {
+    setPhotoError(false);
+  }, [account.backgroundImageUri]);
+
+  const hasCustomPhoto = Boolean(account.backgroundImageUri) && !photoError;
 
   // =========================================================
   // 1. PHOTO-BACKED HERO CARD (Cash Card in Image 1)
@@ -137,6 +143,7 @@ export const WalletAccountCard: React.FC<WalletAccountCardProps> = ({
           style={styles.photoCardBg}
           imageStyle={styles.photoCardImage}
           resizeMode="cover"
+          onError={() => setPhotoError(true)}
         >
           <LinearGradient
             colors={['rgba(0,0,0,0.42)', 'rgba(0,0,0,0.14)', 'rgba(0,0,0,0.72)']}

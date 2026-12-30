@@ -484,6 +484,7 @@ function AppShell({
         initialAmount={modalInitialAmount}
         editingTransaction={editingTransaction}
         currency={state.preferredCurrency}
+        fxRates={state.fxRates}
         onClose={() => {
           setIsModalOpen(false);
           setEditingTransaction(null);

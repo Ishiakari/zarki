@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { Account, DebtReceivable, Transaction } from '../types';
+import { Account, AccountType, DebtReceivable, Transaction } from '../types';
 import {
   calculateNetWorth,
   calculateTotalAssets,
@@ -33,6 +33,7 @@ import { formatNumberWithCommas } from '../domain/calculatorEngine';
 import { getLocalDateString, getLocalYearMonth, shiftLocalDate } from '../domain/dateUtils';
 import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { CalculatorModal } from '../components/CalculatorModal';
+import { FullScreenSheet } from '../components/FullScreenSheet';
 import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { WalletAccountCard, WalletViewMode } from '../components/WalletAccountCard';
@@ -52,6 +53,16 @@ if (Platform.OS === 'android' && !isFabricEnabled && UIManager.setLayoutAnimatio
 }
 
 type CategoryFilter = 'all' | 'cash' | 'ewallets' | 'digital_banks' | 'banks' | 'credit' | 'investments';
+
+const ACCOUNT_TYPE_OPTIONS: Array<{ type: AccountType; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { type: 'debit', label: 'Cash / Bank', icon: 'wallet-outline' },
+  { type: 'stocks', label: 'Stocks', icon: 'trending-up-outline' },
+  { type: 'credit', label: 'Credit', icon: 'card-outline' },
+  { type: 'crypto', label: 'Crypto', icon: 'logo-bitcoin' },
+  { type: 'loans', label: 'Loan', icon: 'receipt-outline' },
+];
+
+const ACCOUNT_CURRENCY_OPTIONS = ['PHP', 'USD', 'SGD', 'EUR', 'JPY', 'GBP', 'AUD'];
 
 interface WalletScreenProps {
   accounts: Account[];
@@ -164,6 +175,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
   const [selectedInstitution, setSelectedInstitution] = useState<Institution | null>(INSTITUTIONS_LIST[0]);
   const [newAccountName, setNewAccountName] = useState(INSTITUTIONS_LIST[0].name);
+  const [newAccountType, setNewAccountType] = useState<AccountType>(INSTITUTIONS_LIST[0].type || 'debit');
+  const [newAccountCurrency, setNewAccountCurrency] = useState<string>(currency);
   const [newAccountVariant, setNewAccountVariant] = useState(INSTITUTIONS_LIST[0].defaultSubtitle);
   const [newAccountBalance, setNewAccountBalance] = useState('');
   const [newAccountPhotoUri, setNewAccountPhotoUri] = useState<string | null>(null);
@@ -209,11 +222,17 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [16, 10],
-        quality: 0.75,
+        quality: 0.45,
+        base64: true,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        return result.assets[0].uri;
+        const asset = result.assets[0];
+        if (asset.base64) {
+          const mime = asset.mimeType || 'image/jpeg';
+          return `data:${mime};base64,${asset.base64}`;
+        }
+        return asset.uri;
       }
     } catch {
       Alert.alert('Photo Picker Unavailable', 'Could not open the image picker on this device.');
@@ -225,10 +244,11 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
     setSelectedInstitution(inst);
     if (inst) {
       setNewAccountName(inst.shortName);
+      setNewAccountType(inst.type || 'debit');
       setNewAccountVariant(inst.variants?.[0] || inst.defaultSubtitle);
     } else {
-      setNewAccountName('Cash Wallet');
-      setNewAccountVariant('Cash');
+      setNewAccountName('');
+      setNewAccountVariant('');
     }
   };
 
@@ -239,14 +259,27 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         ? overrideBalance
         : parseFloat(newAccountBalance) || 0;
 
+    const resolvedIcon =
+      newAccountType === 'stocks'
+        ? 'trending-up-outline'
+        : newAccountType === 'crypto'
+        ? 'logo-bitcoin'
+        : newAccountType === 'credit'
+        ? 'card-outline'
+        : newAccountType === 'loans'
+        ? 'receipt-outline'
+        : selectedInstitution?.category === 'wallet'
+        ? 'phone-portrait-outline'
+        : 'business-outline';
+
     onAddAccount?.({
       name: newAccountName.trim(),
-      type: selectedInstitution?.type || 'debit',
+      type: newAccountType,
       balance: balanceNum,
-      currency: currency,
+      currency: newAccountCurrency || currency,
       includeInNetBalance: true,
       color: selectedInstitution?.color || theme.primary,
-      icon: selectedInstitution?.category === 'wallet' ? 'phone-portrait-outline' : 'business-outline',
+      icon: resolvedIcon,
       institutionId: selectedInstitution?.id,
       cardVariant: newAccountVariant.trim() || undefined,
       backgroundImageUri: newAccountPhotoUri,
@@ -254,6 +287,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
 
     setIsAddAccountOpen(false);
     setNewAccountBalance('');
+    setNewAccountCurrency(currency);
     setNewAccountPhotoUri(null);
     setIsNewAccountKeypadOpen(false);
   };
@@ -955,8 +989,30 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
         onRequestClose={() => setEditingAccount(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.editSheetCard, { paddingBottom: Math.max(bottomInset, 18) }]}>
-            <View style={styles.modalHeaderRow}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => {
+              Keyboard.dismiss();
+              setEditingAccount(null);
+            }}
+          />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.keyboardAvoidContainer}
+          >
+            <View
+              style={[
+                styles.editSheetCard,
+                {
+                  maxHeight: '88%',
+                  paddingBottom:
+                    Platform.OS === 'android'
+                      ? Math.max(bottomInset + 16, 48)
+                      : Math.max(bottomInset, 22),
+                },
+              ]}
+            >
+              <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.editCardTitle}>{editingAccount?.name}</Text>
                 <Text style={styles.editCardSub}>
@@ -1155,49 +1211,52 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                 <Text style={styles.deleteAccountBtnText}>Delete Account</Text>
               </Pressable>
             </View>
-          </View>
+            </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
 
-      {/* Add New Bank / Wallet Account Modal */}
-      <Modal
+      {/* Add New Bank / Wallet Account Full-Screen Sheet (keyboard-safe on Android & iOS) */}
+      <FullScreenSheet
         visible={isAddAccountOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
+        title="Add Account"
+        onClose={() => {
+          Keyboard.dismiss();
           setIsAddAccountOpen(false);
           setIsNewAccountKeypadOpen(false);
         }}
-      >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <View style={styles.modalOverlay}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={styles.keyboardAvoidContainer}
+        footer={
+          isNewAccountKeypadOpen ? (
+            <CalculatorKeypad
+              currency={newAccountCurrency || currency}
+              initialValue={newAccountBalance || '0'}
+              showPreview={false}
+              compact
+              onValueChange={(_val, cur) => setNewAccountBalance(cur)}
+              onHidePress={() => setIsNewAccountKeypadOpen(false)}
+              showFooterAction
+              footerActionLabel="Create Account"
+              onFooterActionPress={resolvedVal => handleCreateAccount(resolvedVal)}
+            />
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.88 }]}
+              android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
+              onPress={() => handleCreateAccount()}
             >
-              <View style={[styles.addAccountCard, { paddingBottom: Math.max(bottomInset, 18) }]}>
-                <View style={styles.modalHeaderRow}>
-                  <Text style={styles.editCardTitle}>Add Account or Wallet</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close"
-                    hitSlop={10}
-                    style={({ pressed }) => [styles.modalCloseButton, pressed && { opacity: 0.6 }]}
-                    onPress={() => {
-                      setIsAddAccountOpen(false);
-                      setIsNewAccountKeypadOpen(false);
-                    }}
-                  >
-                    <Ionicons name="close" size={20} color={theme.textSecondary} />
-                  </Pressable>
-                </View>
-
-                <ScrollView
-                  showsVerticalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  style={{ maxHeight: isNewAccountKeypadOpen ? 220 : 410 }}
-                >
-                  <Text style={styles.selectInstitutionLabel}>Institution or Custom Cash</Text>
+              <Text style={styles.saveBtnText}>Create Account</Text>
+            </Pressable>
+          )
+        }
+      >
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.addAccountScrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+                  <Text style={styles.selectInstitutionLabel}>Institution or Custom</Text>
 
                   <ScrollView
                     horizontal
@@ -1212,14 +1271,14 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                       ]}
                       onPress={() => handleSelectInstitution(null)}
                     >
-                      <View style={[styles.institutionLogoBox, { backgroundColor: '#1F3426' }]}>
-                        <Ionicons name="cash-outline" size={20} color={theme.primaryLight} />
+                      <View style={[styles.institutionLogoBox, { backgroundColor: theme.surface2 }]}>
+                        <Ionicons name="add-outline" size={20} color={theme.text} />
                       </View>
                       <Text
                         style={[styles.institutionChipName, !selectedInstitution && styles.institutionChipNameActive]}
                         numberOfLines={1}
                       >
-                        Cash
+                        Custom
                       </Text>
                     </Pressable>
 
@@ -1254,10 +1313,74 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     style={styles.textInputFull}
                     value={newAccountName}
                     onChangeText={setNewAccountName}
-                    placeholder="e.g. GCash, Maya, Cash Wallet"
+                    placeholder="e.g. GoTrade, GCash, Maya, Cash Wallet"
                     placeholderTextColor={theme.placeholder}
                     onFocus={() => setIsNewAccountKeypadOpen(false)}
                   />
+
+                  <Text style={[styles.inputFieldLabel, { marginTop: 12 }]}>Account Type</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.variantPillsRow}
+                  >
+                    {ACCOUNT_TYPE_OPTIONS.map(opt => {
+                      const active = newAccountType === opt.type;
+                      return (
+                        <Pressable
+                          key={opt.type}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          style={[
+                            styles.variantChip,
+                            { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                            active && styles.variantChipActive,
+                          ]}
+                          onPress={() => {
+                            setNewAccountType(opt.type);
+                            if (opt.type === 'stocks' && !selectedInstitution && newAccountCurrency === 'PHP') {
+                              setNewAccountCurrency('USD');
+                            }
+                          }}
+                        >
+                          <Ionicons
+                            name={opt.icon}
+                            size={14}
+                            color={active ? theme.text : theme.textSecondary}
+                            accessible={false}
+                            importantForAccessibility="no"
+                          />
+                          <Text style={[styles.variantChipText, active && styles.variantChipTextActive]}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <Text style={[styles.inputFieldLabel, { marginTop: 6 }]}>Currency</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.variantPillsRow}
+                  >
+                    {ACCOUNT_CURRENCY_OPTIONS.map(code => {
+                      const active = newAccountCurrency === code;
+                      return (
+                        <Pressable
+                          key={code}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          style={[styles.variantChip, active && styles.variantChipActive]}
+                          onPress={() => setNewAccountCurrency(code)}
+                        >
+                          <Text style={[styles.variantChipText, active && styles.variantChipTextActive]}>
+                            {code}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
 
                   {selectedInstitution?.variants && selectedInstitution.variants.length > 0 && (
                     <View style={{ marginTop: 12 }}>
@@ -1296,7 +1419,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                             if (uri) setNewAccountPhotoUri(uri);
                           }}
                         >
-                          <Ionicons name="image-outline" size={16} color="#FFFFFF" />
+                          <Ionicons name="image-outline" size={16} color={theme.text} />
                           <Text style={styles.pickPhotoBtnText}>
                             {newAccountPhotoUri ? 'Photo Selected' : 'Pick Photo'}
                           </Text>
@@ -1327,7 +1450,7 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                     }}
                   >
                     <Text style={styles.currencyPrefix}>
-                      {getCurrencySymbol(currency)}
+                      {getCurrencySymbol(newAccountCurrency || currency)}
                     </Text>
                     <Text style={styles.balanceDisplayValue}>
                       {formatNumberWithCommas(newAccountBalance || '0')}
@@ -1338,37 +1461,8 @@ export const WalletScreen: React.FC<WalletScreenProps> = ({
                       color={isNewAccountKeypadOpen ? theme.primaryLight : theme.textSecondary}
                     />
                   </Pressable>
-                </ScrollView>
-
-                {isNewAccountKeypadOpen ? (
-                  <View style={{ marginTop: 8 }}>
-                    <CalculatorKeypad
-                      currency={currency}
-                      initialValue={newAccountBalance || '0'}
-                      showPreview={false}
-                      compact
-                      onValueChange={(_val, cur) => setNewAccountBalance(cur)}
-                      onHidePress={() => setIsNewAccountKeypadOpen(false)}
-                      showFooterAction
-                      footerActionLabel="Create Account"
-                      onFooterActionPress={resolvedVal => handleCreateAccount(resolvedVal)}
-                    />
-                  </View>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.saveBtn, { marginTop: 14 }, pressed && { opacity: 0.88 }]}
-                    android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
-                    onPress={() => handleCreateAccount()}
-                  >
-                    <Text style={styles.saveBtnText}>Create Account</Text>
-                  </Pressable>
-                )}
-              </View>
-            </KeyboardAvoidingView>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
+        </ScrollView>
+      </FullScreenSheet>
 
       {/* Standalone Calculator Sheet */}
       <CalculatorModal
@@ -1826,8 +1920,8 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
   },
   saveStyleBtn: {
     minHeight: 48,
-    borderRadius: 14,
-    backgroundColor: theme.primaryPressed,
+    borderRadius: 16,
+    backgroundColor: theme.text,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1852,6 +1946,11 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
+  },
+  addAccountScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 24,
   },
   addAccountCard: {
     width: '100%',
@@ -1978,16 +2077,16 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   saveBtn: {
-    minHeight: 50,
+    minHeight: 52,
     paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: theme.primaryPressed,
+    borderRadius: 16,
+    backgroundColor: theme.text,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
+    color: theme.background,
+    fontSize: 16,
     fontWeight: '800',
   },
   accountActionsRow: {

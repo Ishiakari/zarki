@@ -22,6 +22,8 @@ export interface Transaction {
   id: string;
   type: TransactionType;
   amount: number;
+  /** Optional received amount in destination account's currency for cross-currency transfers. */
+  toAmount?: number;
   accountId: string;          // Source account (deducted from for expense/transfer, added to for income)
   toAccountId?: string;       // Destination account (for transfers)
   categoryId: string;

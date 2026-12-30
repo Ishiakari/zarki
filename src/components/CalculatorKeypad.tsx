@@ -142,16 +142,25 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
     <View style={[styles.container, compact && styles.containerCompact]}>
       {/* Optional Hide / Collapse Handle */}
       {onHidePress && (
-        <Pressable
-          style={styles.hideHandle}
-          hitSlop={{ top: 12, bottom: 10, left: 32, right: 32 }}
-          accessibilityRole="button"
-          accessibilityLabel="Hide keypad"
-          onPress={onHidePress}
-        >
-          <View style={styles.hideBar} />
-          <Ionicons name="chevron-down" size={16} color={theme.textMuted} style={{ marginTop: -2 }} />
-        </Pressable>
+        <View style={styles.hideHandleWrap}>
+          <ScalePressable
+            pressScale={0.93}
+            style={styles.hidePill}
+            hitSlop={{ top: 10, bottom: 10, left: 24, right: 24 }}
+            accessibilityRole="button"
+            accessibilityLabel="Hide keypad"
+            onPress={onHidePress}
+          >
+            <Text style={styles.hidePillText}>Hide keypad</Text>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={theme.textSecondary}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+          </ScalePressable>
+        </View>
       )}
 
       {/* Expression & Display Card */}
@@ -256,7 +265,7 @@ export const CalculatorKeypad: React.FC<CalculatorKeypadProps> = ({
   );
 };
 
-const createStyles = (theme: ThemeColors) => StyleSheet.create({
+const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create({
   container: {
     backgroundColor: theme.surface1,
     borderRadius: 24,
@@ -270,17 +279,28 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     borderWidth: 0,
     backgroundColor: 'transparent',
   },
-  hideHandle: {
+  hideHandleWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
-    marginBottom: 6,
+    marginBottom: 10,
   },
-  hideBar: {
-    width: 32,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: theme.cardBorder,
+  hidePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    height: 30,
+    borderRadius: 999,
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+  },
+  hidePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.textSecondary,
+    letterSpacing: 0.2,
   },
   previewCard: {
     backgroundColor: theme.surface2,
@@ -319,82 +339,84 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   grid: {
-    gap: 8,
+    gap: 9,
   },
   gridCompact: {
-    gap: 7,
+    gap: 8,
   },
   row: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 9,
   },
   rowCompact: {
-    gap: 7,
+    gap: 8,
   },
   key: {
     flex: 1,
-    height: 52,
-    borderRadius: 14,
+    height: 54,
+    borderRadius: 18,
     backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.05)' : theme.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   keyCompact: {
-    height: 44,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 16,
   },
   keyPressed: {
-    opacity: 0.78,
+    opacity: 0.8,
   },
   keyText: {
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '600',
     color: theme.text,
     fontVariant: ['tabular-nums'],
   },
   keyTextCompact: {
-    fontSize: 17,
+    fontSize: 18,
   },
   keyOp: {
-    backgroundColor: theme.primarySoft,
-    borderColor: 'transparent',
+    backgroundColor: isDark ? '#27272D' : '#E2E2E8',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : theme.cardBorder,
   },
   keyOpText: {
     fontSize: 22,
-    fontWeight: '700',
-    color: theme.primaryLight,
+    fontWeight: '600',
+    color: theme.text,
   },
   keyClear: {
     backgroundColor: theme.dangerSoft,
     borderColor: 'transparent',
   },
   keyClearText: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: theme.danger,
   },
   keyEquals: {
-    backgroundColor: theme.primaryPressed,
+    backgroundColor: theme.text,
     borderColor: 'transparent',
   },
   keyEqualsText: {
     fontSize: 24,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontWeight: '700',
+    color: theme.background,
   },
   footerButton: {
-    marginTop: 10,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: theme.primaryPressed,
+    marginTop: 12,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: theme.text,
     alignItems: 'center',
     justifyContent: 'center',
   },
   footerButtonText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
+    color: theme.background,
+    letterSpacing: -0.1,
   },
   footerButtonDisabled: {
     backgroundColor: theme.surface2,
@@ -402,6 +424,6 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     borderColor: theme.cardBorder,
   },
   footerButtonTextDisabled: {
-    color: theme.textSecondary,
+    color: theme.textMuted,
   },
 });

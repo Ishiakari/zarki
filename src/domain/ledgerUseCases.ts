@@ -6,7 +6,10 @@ import {
 import { isLiabilityAccount } from './calculator';
 import { getLocalDateString } from './dateUtils';
 
-export type AccountDeltaTx = Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>;
+export type AccountDeltaTx = Pick<
+  Transaction,
+  'type' | 'amount' | 'toAmount' | 'accountId' | 'toAccountId'
+>;
 
 /** Applies (+1) or reverses (-1) a transaction's balance effect across source and destination accounts. */
 export function applyTransactionToAccounts(
@@ -24,7 +27,9 @@ export function applyTransactionToAccounts(
 
     if (tx.type === 'transfer' && acc.id === tx.toAccountId) {
       const sign = isLiabilityAccount(acc.type) ? -1 : 1;
-      return { ...acc, balance: acc.balance + tx.amount * sign * direction };
+      const receivedAmount =
+        typeof tx.toAmount === 'number' && tx.toAmount > 0 ? tx.toAmount : tx.amount;
+      return { ...acc, balance: acc.balance + receivedAmount * sign * direction };
     }
 
     return acc;

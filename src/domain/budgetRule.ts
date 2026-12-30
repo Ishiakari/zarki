@@ -1,4 +1,4 @@
-import { Category, Transaction } from '../types';
+import { Account, Category, Transaction } from '../types';
 
 export type BudgetClassification = 'needs' | 'wants' | 'savings';
 
@@ -113,11 +113,31 @@ export interface BudgetRuleBreakdown {
   };
 }
 
+export interface PaydaySplitResult {
+  total: number;
+  needs: number;
+  wants: number;
+  savings: number;
+}
+
+/** Computes an instant Payday / Money split from any entered amount and rule ratios. */
+export function computePaydaySplit(
+  amount: number,
+  config: BudgetRuleConfig = DEFAULT_BUDGET_RULE_CONFIG
+): PaydaySplitResult {
+  const safeTotal = Math.max(0, Number.isFinite(amount) ? amount : 0);
+  const needs = Math.round(safeTotal * config.needsRatio * 100) / 100;
+  const wants = Math.round(safeTotal * config.wantsRatio * 100) / 100;
+  const savings = Math.max(0, Math.round((safeTotal - needs - wants) * 100) / 100);
+  return { total: safeTotal, needs, wants, savings };
+}
+
 export function compute503020Breakdown(
   transactions: Transaction[],
   categories: Category[],
   yearMonth: string, // YYYY-MM
-  config: BudgetRuleConfig = DEFAULT_BUDGET_RULE_CONFIG
+  config: BudgetRuleConfig = DEFAULT_BUDGET_RULE_CONFIG,
+  accounts: Account[] = []
 ): BudgetRuleBreakdown {
   const monthTransactions = transactions.filter(t => t.date.startsWith(yearMonth));
 
@@ -131,38 +151,48 @@ export function compute503020Breakdown(
   for (const cat of categories) {
     categoryMap.set(cat.id, inferCategoryClassification(cat));
   }
+  const accountMap = new Map(accounts.map(a => [a.id, a]));
 
   let needsActual = 0;
   let wantsActual = 0;
-  let savingsActualFromExpense = 0;
+  let savingsActualDirect = 0;
 
   for (const tx of monthTransactions) {
     if (tx.type === 'expense') {
+      // Goal deposits always count as Savings (not Wants!)
+      if (tx.categoryId === 'goal-transfer') {
+        savingsActualDirect += tx.amount;
+        continue;
+      }
       const classification = categoryMap.get(tx.categoryId) || 'wants';
       if (classification === 'needs') {
         needsActual += tx.amount;
       } else if (classification === 'wants') {
         wantsActual += tx.amount;
       } else if (classification === 'savings') {
-        savingsActualFromExpense += tx.amount;
+        savingsActualDirect += tx.amount;
+      }
+    } else if (tx.type === 'transfer' && tx.toAccountId) {
+      // Transfers into investment/stocks/crypto/assets accounts (e.g. GoTrade) count toward Savings
+      const dest = accountMap.get(tx.toAccountId);
+      if (dest && (dest.type === 'stocks' || dest.type === 'crypto' || dest.type === 'assets')) {
+        savingsActualDirect += tx.amount;
       }
     }
   }
 
-  const totalExpenses = needsActual + wantsActual + savingsActualFromExpense;
+  const totalExpenses = needsActual + wantsActual + savingsActualDirect;
 
-  // In the 50/30/20 rule:
-  // Base is total monthly income. If income is 0, base targets fallback to actual expenses or 0.
+  // Base is total monthly income. If income is 0, fallback to total outflow so percentages stay meaningful.
   const base = totalIncome > 0 ? totalIncome : totalExpenses;
 
   const needsTarget = Math.round(base * config.needsRatio);
   const wantsTarget = Math.round(base * config.wantsRatio);
   const savingsTarget = Math.round(base * config.savingsRatio);
 
-  // Actual savings realized this month:
-  // Net cash retained from income after all living expenses (needs, wants, and direct savings contributions)
-  const netSurplus = Math.max(0, totalIncome - (needsActual + wantsActual + savingsActualFromExpense));
-  const totalSavingsRealized = savingsActualFromExpense + netSurplus;
+  // Actual savings realized = direct savings (goal deposits, investment transfers, savings categories) + unspent income surplus
+  const netSurplus = Math.max(0, totalIncome - (needsActual + wantsActual + savingsActualDirect));
+  const totalSavingsRealized = savingsActualDirect + netSurplus;
 
   const needsDiff = needsTarget - needsActual;
   const wantsDiff = wantsTarget - wantsActual;

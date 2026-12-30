@@ -21,7 +21,7 @@ import { CalculatorKeypad } from '../components/CalculatorKeypad';
 import { ScalePressable } from '../components/ScalePressable';
 import { Text, TextInput } from '../components/Typography';
 import { formatNumberWithCommas } from '../domain/calculatorEngine';
-import { formatCurrency, getCurrencySymbol } from '../domain/calculator';
+import { convertCurrency, formatCurrency, getCurrencySymbol } from '../domain/calculator';
 import {
   formatRelativeDateLabel,
   getLocalDateString,
@@ -82,12 +82,14 @@ export interface AddTransactionModalProps {
   initialAmount?: number;
   editingTransaction?: Transaction | null;
   currency?: string;
+  fxRates?: Record<string, number>;
   onClose: () => void;
   accounts: Account[];
   categories: Category[];
   onAddTransaction: (data: {
     type: TransactionType;
     amount: number;
+    toAmount?: number;
     accountId: string;
     toAccountId?: string;
     categoryId: string;
@@ -99,6 +101,7 @@ export interface AddTransactionModalProps {
     data: {
       type: TransactionType;
       amount: number;
+      toAmount?: number;
       accountId: string;
       toAccountId?: string;
       categoryId: string;
@@ -343,6 +346,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   initialAmount,
   editingTransaction = null,
   currency = 'PHP',
+  fxRates,
   onClose,
   accounts,
   categories,
@@ -369,6 +373,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
 
   const [type, setType] = useState<TransactionType>(initialType);
   const [amountStr, setAmountStr] = useState(initialAmount ? String(initialAmount) : '');
+  const [toAmountStr, setToAmountStr] = useState('');
   const [accountId, setAccountId] = useState(activeAccounts[0]?.id || '');
   const [toAccountId, setToAccountId] = useState(
     activeAccounts[1]?.id || activeAccounts[0]?.id || ''
@@ -473,6 +478,9 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       if (editingTransaction) {
         setType(editingTransaction.type);
         setAmountStr(String(editingTransaction.amount));
+        setToAmountStr(
+          editingTransaction.toAmount !== undefined ? String(editingTransaction.toAmount) : ''
+        );
         setAccountId(editingTransaction.accountId || firstAcc);
         setToAccountId(editingTransaction.toAccountId || secondAcc);
         setCategoryId(editingTransaction.categoryId || categories[0]?.id || '');
@@ -481,6 +489,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       } else {
         setType(initialType);
         setAmountStr(initialAmount !== undefined ? String(initialAmount) : '');
+        setToAmountStr('');
         setTxDate(getLocalDateString());
         setNote('');
         setAccountId(prev => (activeAccounts.some(a => a.id === prev) ? prev : firstAcc));
@@ -512,6 +521,7 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const handleClose = () => {
     Keyboard.dismiss();
     setAmountStr('');
+    setToAmountStr('');
     setExpressionStr('');
     setNote('');
     setAmountError(false);
@@ -570,9 +580,24 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
       return;
     }
 
+    const srcAcc = activeAccounts.find(a => a.id === accountId) || activeAccounts[0];
+    const dstAcc = activeAccounts.find(a => a.id === toAccountId) || activeAccounts[1] || activeAccounts[0];
+    const srcCur = (srcAcc?.currency || currency).toUpperCase();
+    const dstCur = (dstAcc?.currency || currency).toUpperCase();
+    let resolvedToAmount: number | undefined;
+    if (type === 'transfer' && srcCur !== dstCur) {
+      const manualTo = parseFloat(toAmountStr.replace(/,/g, ''));
+      if (!isNaN(manualTo) && manualTo > 0) {
+        resolvedToAmount = manualTo;
+      } else {
+        resolvedToAmount = Math.round(convertCurrency(num, srcCur, dstCur, fxRates) * 100) / 100;
+      }
+    }
+
     const payload = {
       type,
       amount: num,
+      toAmount: resolvedToAmount,
       accountId,
       toAccountId: type === 'transfer' ? toAccountId : undefined,
       categoryId: type === 'transfer' ? 'transfer' : categoryId,
@@ -640,9 +665,17 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
   const selectedCategory =
     filteredCategories.find(c => c.id === categoryId) || filteredCategories[0];
 
-  const currencySymbol = getCurrencySymbol(selectedAccount?.currency || currency);
+  const sourceCurrency = (selectedAccount?.currency || currency).toUpperCase();
+  const destCurrency = (selectedDestAccount?.currency || currency).toUpperCase();
+  const isCrossCurrencyTransfer = type === 'transfer' && sourceCurrency !== destCurrency;
+
+  const currencySymbol = getCurrencySymbol(sourceCurrency);
   const parsedAmount = parseFloat(amountStr || '0');
   const hasAmount = !isNaN(parsedAmount) && parsedAmount > 0;
+  const suggestedDestAmount =
+    isCrossCurrencyTransfer && hasAmount
+      ? Math.round(convertCurrency(parsedAmount, sourceCurrency, destCurrency, fxRates) * 100) / 100
+      : 0;
   const activeTypeMeta = typeMeta[type];
   const formattedLiveAmount = hasAmount
     ? `${currencySymbol}${formatNumberWithCommas(amountStr)}`
@@ -877,6 +910,40 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
                   importantForAccessibility="no"
                 />
               </Pressable>
+            )}
+
+            {/* Cross-Currency Received Amount Row (e.g. PHP -> USD GoTrade transfer) */}
+            {isCrossCurrencyTransfer && (
+              <>
+                <View style={styles.rowDivider} />
+                <View style={styles.fxReceivedRow}>
+                  <View style={styles.fxReceivedLeft}>
+                    <Text style={styles.rowCaption}>Received in {destCurrency}</Text>
+                    <Text style={styles.fxReceivedHint}>
+                      {hasAmount
+                        ? `Est. ${formatCurrency(suggestedDestAmount, destCurrency)} (leave blank to auto-convert)`
+                        : `Exact ${destCurrency} after FX & fees`}
+                    </Text>
+                  </View>
+                  <View style={styles.fxReceivedInputWrap}>
+                    <Text style={styles.fxReceivedSymbol}>{getCurrencySymbol(destCurrency)}</Text>
+                    <TextInput
+                      style={styles.fxReceivedInput}
+                      value={toAmountStr}
+                      onChangeText={setToAmountStr}
+                      keyboardType="decimal-pad"
+                      placeholder={hasAmount ? suggestedDestAmount.toFixed(2) : '0.00'}
+                      placeholderTextColor={theme.placeholder}
+                      accessibilityLabel={`Received amount in ${destCurrency}`}
+                      onFocus={() => setIsKeypadVisible(false)}
+                      onSubmitEditing={() => {
+                        Keyboard.dismiss();
+                        setIsKeypadVisible(true);
+                      }}
+                    />
+                  </View>
+                </View>
+              </>
             )}
 
             {/* Category Row (for Expense & Income) */}
@@ -1565,6 +1632,52 @@ const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create(
     justifyContent: 'center',
   },
 
+  /* Cross-Currency Transfer Received Row */
+  fxReceivedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 10,
+  },
+  fxReceivedLeft: {
+    flex: 1,
+  },
+  fxReceivedHint: {
+    color: theme.textMuted,
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  fxReceivedInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.surface2,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    minHeight: 40,
+    minWidth: 104,
+  },
+  fxReceivedSymbol: {
+    color: theme.textSecondary,
+    fontSize: 14,
+    fontWeight: '700',
+    marginRight: 4,
+  },
+  fxReceivedInput: {
+    minWidth: 68,
+    color: theme.text,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 4,
+  },
+
   /* Inline Note + Date Row */
   noteDateRow: {
     flexDirection: 'row',
@@ -1630,9 +1743,9 @@ const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create(
     fontWeight: '700',
   },
   saveBtn: {
-    backgroundColor: theme.primary,
+    backgroundColor: theme.text,
     height: 52,
-    borderRadius: 14,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1642,13 +1755,13 @@ const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create(
     borderColor: theme.cardBorder,
   },
   saveBtnText: {
-    color: '#FFFFFF',
+    color: theme.background,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.2,
   },
   saveBtnTextDisabled: {
-    color: theme.textSecondary,
+    color: theme.textMuted,
   },
 
   /* Native Bottom Picker Sheets */
@@ -1697,7 +1810,7 @@ const createStyles = (theme: ThemeColors, isDark: boolean) => StyleSheet.create(
     letterSpacing: -0.2,
   },
   sheetScroll: {
-    maxHeight: 420,
+    flexShrink: 1,
   },
 
   /* Account Picker Rows */

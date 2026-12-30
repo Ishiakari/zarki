@@ -209,9 +209,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   // Category classification modal
   const [catClassificationModalOpen, setCatClassificationModalOpen] = useState(false);
 
-  const openGoalSheet = (goal: Goal, action: 'deposit' | 'withdraw' = 'deposit') => {
+  const openGoalSheet = (
+    goal: Goal,
+    action: 'deposit' | 'withdraw' = 'deposit',
+    presetAmount?: number
+  ) => {
     setSelectedGoal(goal);
-    setDepositAmountInput('');
+    setDepositAmountInput(presetAmount && presetAmount > 0 ? String(presetAmount) : '');
     setDepositExpression('');
     setGoalActionTab(action);
     setEditGoalName(goal.name);
@@ -225,6 +229,22 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
   const currentYearMonth = getLocalYearMonth();
   const totalMonthlySpend = calculateMonthlySpending(transactions, currentYearMonth);
   const totalBudgetLimit = budgets.reduce((sum, b) => sum + b.amount, 0);
+
+  const now = new Date();
+  const daysElapsed = Math.max(1, now.getDate());
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
+  const dailyAvgSpend = totalMonthlySpend / daysElapsed;
+  const hasBudgetLimit = totalBudgetLimit > 0;
+  const remainingMonthlyBudget = totalBudgetLimit - totalMonthlySpend;
+  const safePerDay = hasBudgetLimit ? Math.max(0, remainingMonthlyBudget) / daysLeft : 0;
+
+  const lastIncomeAmount = useMemo(() => {
+    const latest = [...transactions]
+      .filter(t => t.type === 'income')
+      .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt.localeCompare(a.createdAt)))[0];
+    return latest?.amount || 0;
+  }, [transactions]);
 
   const monthlyRecurringBills = recurring
     .filter(r => r.isActive && r.type === 'expense')
@@ -240,7 +260,8 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
     transactions,
     categories,
     currentYearMonth,
-    effectiveRuleConfig
+    effectiveRuleConfig,
+    accounts
   );
 
   const taxCalculation = computePhilippineIncomeTax2026(
@@ -382,7 +403,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
 
   const filterChips: Array<{ id: PlanFilter; label: string }> = [
     { id: 'all', label: 'All' },
-    { id: '503020', label: '50/30/20' },
+    { id: '503020', label: 'Split' },
     { id: 'budgets', label: `Budgets (${budgets.length})` },
     { id: 'goals', label: `Goals (${goals.length})` },
     { id: 'bills', label: `Bills (${recurring.length})` },
@@ -432,41 +453,62 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* High-Level Overview Card */}
+        {/* Smart Monthly Pace & Budget Overview Card */}
         {activeFilter === 'all' && (
           <View style={styles.heroOverviewCard}>
             <View style={styles.heroTopRow}>
               <View>
-                <Text style={styles.heroLabel}>Monthly Budget Limit</Text>
-                <Text style={styles.heroAmount}>{formatCurrency(totalBudgetLimit, currency)}</Text>
+                <Text style={styles.heroLabel}>
+                  {hasBudgetLimit
+                    ? remainingMonthlyBudget < 0
+                      ? 'Over Monthly Budget'
+                      : 'Remaining Budget'
+                    : 'Spent This Month'}
+                </Text>
+                <Text
+                  style={[
+                    styles.heroAmount,
+                    hasBudgetLimit && remainingMonthlyBudget < 0 && { color: theme.danger },
+                  ]}
+                >
+                  {hasBudgetLimit
+                    ? formatCurrency(Math.abs(remainingMonthlyBudget), currency)
+                    : formatCurrency(totalMonthlySpend, currency)}
+                </Text>
               </View>
               <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>{budgetUsagePercent}% Spent</Text>
+                <Text style={styles.heroBadgeText}>
+                  {hasBudgetLimit
+                    ? `${budgetUsagePercent}% Used`
+                    : `${formatCurrency(dailyAvgSpend, currency)}/day`}
+                </Text>
               </View>
             </View>
 
-            <View style={styles.heroProgressBarBg}>
-              <View
-                style={[
-                  styles.heroProgressBarFill,
-                  {
-                    width: `${Math.min(100, budgetUsagePercent)}%`,
-                    backgroundColor: budgetUsagePercent > 100 ? theme.danger : theme.primary,
-                  },
-                ]}
-              />
-            </View>
+            {hasBudgetLimit && (
+              <View style={styles.heroProgressBarBg}>
+                <View
+                  style={[
+                    styles.heroProgressBarFill,
+                    {
+                      width: `${Math.min(100, budgetUsagePercent)}%`,
+                      backgroundColor:
+                        remainingMonthlyBudget < 0 ? theme.danger : theme.text,
+                    },
+                  ]}
+                />
+              </View>
+            )}
 
             <View style={styles.heroStatsRow}>
               <View style={styles.heroStatItem}>
-                <Text style={styles.heroStatLabel}>Spent this Month</Text>
-                <Text
-                  style={[
-                    styles.heroStatValue,
-                    { color: budgetUsagePercent > 100 ? theme.danger : theme.text },
-                  ]}
-                >
-                  {formatCurrency(totalMonthlySpend, currency)}
+                <Text style={styles.heroStatLabel}>
+                  {hasBudgetLimit ? 'Safe to Spend / Day' : 'Month Pace'}
+                </Text>
+                <Text style={[styles.heroStatValue, { color: theme.text }]}>
+                  {hasBudgetLimit
+                    ? `${formatCurrency(safePerDay, currency)}/day`
+                    : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
                 </Text>
               </View>
               <View style={styles.heroStatDivider} />
@@ -480,12 +522,15 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           </View>
         )}
 
-        {/* SECTION: 50/30/20 RULE BREAKDOWN */}
+        {/* SECTION: PAYDAY SPLITTER & MONTHLY BREAKDOWN */}
         {(activeFilter === 'all' || activeFilter === '503020') && (
           <PlanBudgetRuleSection
             breakdown={breakdown503020}
             config={effectiveRuleConfig}
             currency={currency}
+            lastIncomeAmount={lastIncomeAmount}
+            primaryGoal={goals[0]}
+            onQuickDepositToGoal={(goal, amount) => openGoalSheet(goal, 'deposit', amount)}
             onOpenClassify={() => setCatClassificationModalOpen(true)}
             onUpdateConfig={onUpdateBudgetRuleConfig}
           />
@@ -530,26 +575,28 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                   transactions,
                   currentYearMonth
                 );
-                const isOver = spent > limit && limit > 0;
-                const catColor = cat?.color || theme.primary;
+                const hasLimit = limit > 0;
+                const isOver = hasLimit && spent > limit;
 
                 return (
                   <View key={budget.id} style={styles.planCard}>
                     <View style={styles.cardHeaderRow}>
                       <View style={styles.catTitleGroup}>
-                        <View style={[styles.iconBox, { backgroundColor: `${catColor}20` }]}>
-                          <Ionicons
-                            name={(cat?.icon as keyof typeof Ionicons.glyphMap) || 'pricetag-outline'}
-                            size={16}
-                            color={catColor}
-                          />
-                        </View>
+                        <Ionicons
+                          name={(cat?.icon as keyof typeof Ionicons.glyphMap) || 'pricetag-outline'}
+                          size={18}
+                          color={theme.textSecondary}
+                          accessible={false}
+                          importantForAccessibility="no"
+                        />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.cardTitleText}>{cat?.label || 'Budget'}</Text>
                           <Text style={styles.cardSubText}>
-                            {isOver
-                              ? `Exceeded by ${formatCurrency(spent - limit, currency)}`
-                              : `${formatCurrency(remaining, currency)} remaining`}
+                            {!hasLimit
+                              ? 'No monthly limit set'
+                              : isOver
+                                ? `Exceeded by ${formatCurrency(spent - limit, currency)}`
+                                : `${formatCurrency(remaining, currency)} remaining`}
                           </Text>
                         </View>
                       </View>
@@ -558,25 +605,29 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                         <Text style={[styles.cardAmountHighlight, isOver && { color: theme.danger }]}>
                           {formatCurrency(spent, currency)}
                         </Text>
-                        <Text style={styles.cardLimitSub}>of {formatCurrency(limit, currency)}</Text>
+                        <Text style={styles.cardLimitSub}>
+                          {hasLimit ? `of ${formatCurrency(limit, currency)}` : 'spent'}
+                        </Text>
                       </View>
                     </View>
 
-                    <View style={styles.cardProgressBarBg}>
-                      <View
-                        style={[
-                          styles.cardProgressBarFill,
-                          {
-                            width: `${Math.min(100, percent)}%`,
-                            backgroundColor: isOver ? theme.danger : catColor,
-                          },
-                        ]}
-                      />
-                    </View>
+                    {hasLimit && (
+                      <View style={styles.cardProgressBarBg}>
+                        <View
+                          style={[
+                            styles.cardProgressBarFill,
+                            {
+                              width: `${Math.min(100, percent)}%`,
+                              backgroundColor: isOver ? theme.danger : theme.text,
+                            },
+                          ]}
+                        />
+                      </View>
+                    )}
 
                     <View style={styles.cardFooterRow}>
                       <Text style={[styles.percentLabel, isOver && { color: theme.dangerText }]}>
-                        {percent}% utilized
+                        {hasLimit ? `${percent}% utilized` : 'Tap Set Limit to track'}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Pressable
@@ -584,11 +635,13 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                           style={styles.cardEditAction}
                           onPress={() => {
                             setSelectedBudgetCatId(budget.categoryId);
-                            setBudgetAmountInput(String(budget.amount));
+                            setBudgetAmountInput(hasLimit ? String(budget.amount) : '');
                             setBudgetModalOpen(true);
                           }}
                         >
-                          <Text style={styles.cardEditActionText}>Edit</Text>
+                          <Text style={styles.cardEditActionText}>
+                            {hasLimit ? 'Edit' : 'Set Limit'}
+                          </Text>
                         </Pressable>
                         <Pressable
                           accessibilityRole="button"
@@ -654,13 +707,17 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                   >
                     <View style={styles.cardHeaderRow}>
                       <View style={styles.catTitleGroup}>
-                        <View style={[styles.iconBox, { backgroundColor: `${goal.color || theme.primary}25` }]}>
-                          <Ionicons name="trophy-outline" size={16} color={goal.color || theme.primary} />
-                        </View>
+                        <Ionicons
+                          name="flag-outline"
+                          size={18}
+                          color={theme.success}
+                          accessible={false}
+                          importantForAccessibility="no"
+                        />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.cardTitleText}>{goal.name}</Text>
                           <Text style={styles.cardSubText}>
-                            {progress}% reached, {formatCurrency(Math.max(0, goal.targetAmount - goal.currentAmount), currency)} left
+                            {progress}% reached · {formatCurrency(Math.max(0, goal.targetAmount - goal.currentAmount), currency)} left
                           </Text>
                         </View>
                       </View>
@@ -679,7 +736,7 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
                       <View
                         style={[
                           styles.cardProgressBarFill,
-                          { width: `${progress}%`, backgroundColor: goal.color || theme.primary },
+                          { width: `${progress}%`, backgroundColor: theme.success },
                         ]}
                       />
                     </View>
@@ -1056,8 +1113,8 @@ export const PlanScreen: React.FC<PlanScreenProps> = ({
           />
         )}
 
-        {/* SECTION 7: BIR 2026 INCOME TAX ESTIMATOR */}
-        {(activeFilter === 'all' || activeFilter === 'tax') && (
+        {/* SECTION 7: BIR 2026 INCOME TAX ESTIMATOR (dedicated BIR Tax tab keeps All focused) */}
+        {activeFilter === 'tax' && (
           <PlanTaxSection
             taxAnnualIncome={taxAnnualIncome}
             taxRegime={taxRegime}
@@ -1838,9 +1895,12 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: theme.surface1,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
   },
   filterChipActive: {
-    backgroundColor: theme.primaryPressed,
+    backgroundColor: theme.text,
+    borderColor: theme.text,
   },
   filterChipText: {
     fontSize: 13,
@@ -1848,7 +1908,7 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
     color: theme.textSecondary,
   },
   filterChipTextActive: {
-    color: '#FFFFFF',
+    color: theme.background,
   },
   container: {
     flex: 1,
@@ -1860,6 +1920,8 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
   heroOverviewCard: {
     backgroundColor: theme.surface1,
     borderRadius: 22,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     padding: 18,
     marginBottom: 22,
   },
@@ -1994,6 +2056,8 @@ const createStyles = (theme: ThemeColors) => StyleSheet.create({
   planCard: {
     backgroundColor: theme.surface1,
     borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.cardBorder,
     padding: 16,
     marginBottom: 10,
   },

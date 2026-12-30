@@ -95,10 +95,7 @@ export const INITIAL_STATE: FinanceState = {
     { id: 'cat_bonus', label: '13th Month & Bonus', icon: 'gift-outline', color: '#F59E0B', kind: 'income' },
     { id: 'cat_refunds', label: 'Reimbursement & Cashback', icon: 'refresh-outline', color: '#64748B', kind: 'income' },
   ],
-  budgets: [
-    { id: 'b_groceries', categoryId: 'cat_groceries', amount: 0, interval: 'monthly' },
-    { id: 'b_dining', categoryId: 'cat_dining', amount: 0, interval: 'monthly' },
-  ],
+  budgets: [],
   goals: [],
   debts: [],
   recurring: [],
